@@ -137,6 +137,15 @@ class Mod:
     # ---- 单入口分派器(sender = 发送者玩家名) ----
 
     async def _cmd_mymod(self, sender, method, p1=None, p2=None, p3=None, p4=None, p5=None):
+        # help 显示本模组方法列表
+        if method == "help":
+            lines = "\n".join(
+                f"§a{Command.command_prefix}mymod {mname}{' ' + margs if margs else ''} §7- §f{mdesc}"
+                for mname, margs, mdesc, _l in self.MY_METHODS
+            )
+            await self.client.tell(f"§eMyMod | §fHelp > §7可用方法\n{lines}", sender)
+            return
+
         if method == "hello":
             if p1 is None:
                 await self.client.tell("§c参数不足：<前缀>mymod hello <名字>", sender)
@@ -173,7 +182,6 @@ class Mod:
 ```
 
 然后在 `config.py` 注册：
-
 ```python
 mods = {
     "client": {
