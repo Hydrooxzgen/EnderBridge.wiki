@@ -77,8 +77,27 @@ python main.py
 | `python main.py` | 正常启动服务器 |
 | `python main.py -set` / `--set` | 手动启动图形化配置向导（不重启服务器） |
 | `python main.py --reset-all` | 一键重置：删除 `config.py` / `permission.json` 及其备份，并将模板 `is_first_run` 复位为 `True`，立即退出 |
+| `python main.py update <压缩包>` | 一键升级：从新版本压缩包升级，保留设置与用户数据，完成后立即退出 |
 | `python setup.py` | 安装 / 检测依赖 |
 | `python setup.py --check` | 仅检测依赖是否齐全 |
+
+### 2.4 一键升级（`update`）
+
+下载新版压缩包（GitHub Release 的 zip / tar.gz 均可），运行：
+
+```bash
+python main.py update 路径/到/新版本.zip
+```
+
+升级流程：
+
+1. **探测压缩包**：自动识别并剥离 GitHub 风格内层目录（如 `EnderBridge-main/`），支持 zip / tar.gz / tgz / tar.bz2 / tar.xz
+2. **校验**：压缩包内必须包含 `main.py` 与 `lib/`，否则拒绝升级且**不改动任何现有文件**（含损坏压缩包、路径穿越成员过滤）
+3. **解压覆盖**：仅覆盖代码文件（`main.py`、`setup.py`、`lib/`、`mod/`、模板、文档等）
+4. **保留数据**：`config.py` / `config.py.bak` / `permission.json` / `permission.json.bak`、`resources/`、`structures/`、`logs/`、`.git/` 及自定义文件全部不动；不删除多余文件，自定义 Mod 等保留
+5. **完成退出**：提示重新运行 `python main.py` 启动新版本
+
+> 升级不清理旧版本遗留文件；若新版配置模板结构变化导致启动异常，可运行 `python main.py --reset-all` 重新配置。
 
 ### 2.4 首次运行流程
 

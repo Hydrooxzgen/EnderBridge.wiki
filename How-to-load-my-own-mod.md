@@ -503,6 +503,12 @@ py -B main.py        # 用 -B 启动,避免 __pycache__ 干扰
 改客户端 Mod 代码 → 游戏里 `!tool reload MyMod` → 立即生效，不用重启。
 改服务端 Mod 代码 → 终端 `read reload` 或重启进程。
 
+### 9.5 升级保留自定义 Mod
+
+`python main.py update <新版本压缩包>` 升级时**只覆盖代码文件**，`mod/` 下压缩包中没有的额外文件（如你自己写的 `mod/mymod.py`、`mod/litematic/` 等自定义目录）会原样保留，`config.py` / `permission.json` 及 `resources/` 等数据也不受影响。
+
+> 注意：若你的自定义文件与新版内置文件**同名**（如 `mod/ai.py`），会被新版覆盖；想长期保留建议改个不冲突的名字。
+
 ---
 
 ## 10. 常见问题与调试
