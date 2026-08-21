@@ -1,4 +1,3 @@
-**Welcome to the EnderBridge wiki!**
 # ⛏️ EnderBridge Wiki
 
 > Minecraft 基岩版（Bedrock Edition）服务器端模组加载框架
@@ -140,7 +139,7 @@ python main.py
 | `AIConfig.models.chat` | dict | deepseek-chat | 对话模型参数（system prompt、max_tokens 等） |
 | `AIConfig.models.command` | dict | deepseek-chat | 指令模型参数（强制输出 JSON） |
 | `AIConfig.chatCooldown` | int | `5000` | AI 对话冷却（毫秒） |
-| `basePath` | dict | 相对路径 | music / mcfunc / litematic / image 资源路径 |
+| `basePath` | dict | 相对路径 | music / mcfunc / ezmatic / image 资源路径 |
 | `rateLimit.command` | dict | 关闭 | enabled / windowMs / maxPerWindow |
 | `spam` | dict | 示例 | 刷屏数据（attack / ad / adInterval） |
 
@@ -195,11 +194,13 @@ rateLimit = {
 
 ### 5.3 游戏内权限命令（`mod/permission.py`）
 
-| 命令 | 说明 |
-|------|------|
-| `p:query` | 查询权限 |
-| `p:add` | 添加权限 |
-| `p:remove` | 移除权限 |
+统一入口 `perm`（`<前缀>perm <方法> <参数...>`）：
+
+| 命令 | 权限 | 说明 |
+|------|------|------|
+| `perm query [账号]` | normal | 查询权限（不带账号查自身） |
+| `perm add <权限类型> <账号>` | owner | 添加权限 |
+| `perm remove <权限类型> <账号>` | owner | 移除权限 |
 
 ### 5.4 命令分级
 
@@ -211,13 +212,16 @@ rateLimit = {
 
 ### 6.1 命令框架（`lib/command.py`）
 
+内置模组统一采用**单入口命令**：`<前缀><入口> <方法> <参数...>`。入口命令声明字符串参数（方法 + 最多 5 个参数），方法分派与参数类型校验在 Mod 内部完成，`help` 方法可列出全部方法。
+
 声明式命令定义，支持链式调用：
 
 ```python
-Command.create("t:search", "搜索命令")
-    .add_string("关键词", True)          # 必选字符串参数
-    .add_optional_integer("页码")         # 可选整数参数
-    .set_func(self._cmd_search)           # 绑定处理函数
+Command.create("tool", "工具命令（方法: help/search/send/cmd/ping/...）")
+    .add_string("方法", False)          # 必选字符串参数
+    .add_optional_string("参数1")        # 可选参数
+    .add_optional_string("参数2")
+    .set_func(self._cmd_tool)           # 绑定分派处理函数
 ```
 
 支持的参数类型（`.add_*` 方法）：
@@ -248,21 +252,32 @@ Command.create("t:search", "搜索命令")
 
 ### 6.5 内置命令速查
 
+所有内置命令均为单入口格式，`help` 方法可查看该模组全部方法。
+
+**Tool（`tool`）**
+
 | 命令 | 权限 | 说明 |
 |------|------|------|
-| `t:help [页码]` | normal | 命令帮助（分页） |
-| `t:search <关键词> [页码]` | normal | 搜索命令 |
-| `t:send <消息>` | op | 向外部发送消息 |
-| `t:tellall [模式]` | op | 查看/切换 tell 转发模式 |
-| `t:cmd <命令>` | op | 执行基岩版命令 |
-| `t:ping` | owner | 检测与服务器延迟 |
-| `t:time` | owner | 查看当前时间（北京时间） |
-| `t:start` | owner | 重新开始 SAPI 轮询 |
-| `t:move` | owner | 将当前客户端设为主客户端 |
-| `t:reload [Mod名]` | owner | 重载客户端 Mod |
-| `t:mod` | owner | 显示所有客户端 Mod |
-| `t:exec <命令>` | owner | 在服务器终端执行命令 |
-| `p:query` / `p:add` / `p:remove` | 分级 | 权限管理 |
+| `tool help [页码]` | normal | 命令帮助（分页） |
+| `tool search <关键词> [页码]` | normal | 搜索命令 |
+| `tool send <消息>` | op | 向外部发送消息 |
+| `tool tellall <true\|false>` | op | 查看/切换 tell 转发模式 |
+| `tool cmd <命令>` | op | 执行基岩版命令 |
+| `tool ping` | owner | 检测与服务器延迟 |
+| `tool time` | owner | 查看当前时间（北京时间） |
+| `tool start` | owner | 重新开始 SAPI 轮询 |
+| `tool move` | owner | 将当前客户端设为主客户端 |
+| `tool reload [Mod名]` | owner | 重载客户端 Mod |
+| `tool mod` | owner | 显示所有客户端 Mod |
+| `tool exec <命令>` | owner | 在服务器终端执行命令 |
+
+**权限（`perm`）**
+
+| 命令 | 权限 | 说明 |
+|------|------|------|
+| `perm query [账号]` | normal | 查询权限 |
+| `perm add <类型> <账号>` | owner | 添加权限 |
+| `perm remove <类型> <账号>` | owner | 移除权限 |
 
 ---
 
@@ -270,25 +285,25 @@ Command.create("t:search", "搜索命令")
 
 ### 客户端模组（`config.mods.client`）
 
-| 名称 | 模块 | 功能 |
-|------|------|------|
-| `AI` | `mod.ai` | AI 对话：单次 / 上下文模式；`chatCooldown` 冷却；服务端静态部分负责清理 |
-| `PermissionCommands` | `mod.permission` | 游戏内权限命令 |
-| `Tool` | `mod.tool` | 命令帮助、搜索、SAPI 控制、主客户端切换、Mod 重载 |
-| `Position` | `mod.position` | A/B 点标记、距离/偏移计算、区域填充（fill）、结构复制/粘贴/剪切；大区域按 64×64 切分为 tickingarea（上限 100 区块） |
-| `Music` | `mod.music` | 解析 MIDI/JSON，MIDI 音色映射 MC note 音效，`playsound` 播放；文件名有路径穿越防护 |
-| `MCFunc` | `mod.mcfunc` | 加载执行 `.mcfunction`，嵌套调用（深度上限 16）、定时循环 |
-| `MoreWS` | `mod.morews` | 同时连接多个外部 WebSocket 服务端，消息双向转发（同步库线程化 + `call_soon_threadsafe` 调度回主循环） |
-| `Litematic` | `mod.litematic.main` | 解析 Java 版 `.litematic`（NBT），导入为 MCBE 建筑；预览、世界差异检查、修复、导出 `.mcstructure` |
-| `ImageMod` | `mod.image.main` | 图片转像素画：PIL 读取，HSV/LAB 颜色匹配 `blocks.json` 调色板，setblock/fill 生成 |
-| `QQ` | `mod.qq.main` | NapCat（OneBot v11）WebSocket 连接；QQ 群 ↔ 游戏内消息互通；API 请求通过 echo 字段关联请求与响应 |
+| 名称 | 模块 | 入口 | 功能 |
+|------|------|------|------|
+| `AI` | `mod.ai` | `ai` | AI 对话：单次 / 上下文模式；`chatCooldown` 冷却；服务端静态部分负责清理 |
+| `PermissionCommands` | `mod.permission` | `perm` | 游戏内权限命令（query/add/remove） |
+| `Tool` | `mod.tool` | `tool` | 命令帮助、搜索、SAPI 控制、主客户端切换、Mod 重载 |
+| `Position` | `mod.position` | `pos` | A/B 点标记、距离/偏移计算、区域填充（fill）、结构复制/粘贴/剪切；大区域按 64×64 切分为 tickingarea（上限 100 区块） |
+| `Music` | `mod.music` | `music` | 解析 MIDI/JSON，MIDI 音色映射 MC note 音效，`playsound` 播放；文件名有路径穿越防护 |
+| `MCFunc` | `mod.mcfunc` | `function` | 加载执行 `.mcfunction`，嵌套调用（深度上限 16）、定时循环 |
+| `MoreWS` | `mod.morews` | `ws` | 同时连接多个外部 WebSocket 服务端，消息双向转发（同步库线程化 + `call_soon_threadsafe` 调度回主循环） |
+| `Ezmatic` | `mod.ezmatic.main` | `ezmatic` | 解析 Java 版 `.litematic`（NBT），导入为 MCBE 建筑；预览、世界差异检查、修复、导出 `.mcstructure` |
+| `ImageMod` | `mod.image.main` | `image` | 图片转像素画：PIL 读取，HSV/LAB 颜色匹配 `blocks.json` 调色板，setblock/fill 生成 |
+| `QQ` | `mod.qq.main` | `qq` | NapCat（OneBot v11）WebSocket 连接；QQ 群 ↔ 游戏内消息互通；API 请求通过 echo 字段关联请求与响应 |
 
 ### 服务端模组（`config.mods.server`）
 
-| 名称 | 模块 | 功能 |
-|------|------|------|
-| `read` | `mod.read` | 终端交互：测试、列连接、重载 Mod、列 Mod、bye、刷屏等 |
-| `AI` | `mod.ai` | 静态清理任务（不绑定具体客户端，实时取 `Current.client`） |
+| 名称 | 模块 | 入口 | 功能 |
+|------|------|------|------|
+| `read` | `mod.read` | `read` | 终端交互：测试、列连接、重载 Mod、列 Mod、bye、刷屏等 |
+| `AI` | `mod.ai` | - | 静态清理任务（不绑定具体客户端，实时取 `Current.client`） |
 
 ---
 
@@ -331,12 +346,14 @@ class Mod:
 **命令定义**（`lib/command.py`）：
 
 ```python
-Command.create("m:hello", "打招呼")
-    .add_string("名字", True)
-    .set_func(self._cmd_hello)
+Command.create("tool", "工具命令（方法: ...）")
+    .add_string("方法", False)
+    .add_optional_string("参数1")
+    .set_func(self._cmd_tool)
 
-async def _cmd_hello(self, sender, name):
-    await self.client.tell(f"你好，{name}！", sender)
+async def _cmd_tool(self, sender, method, p1=None, p2=None, p3=None, p4=None, p5=None):
+    if method == "hello":
+        await self.client.tell(f"你好，{p1}！", sender)
 ```
 
 **事件总线**（`lib/mods.py` 的 `EventBus`）：
@@ -380,7 +397,7 @@ perm = await PermissionManager.query(sender)
        ...
    }
    ```
-3. 重启服务器，或使用 `t:reload` 热重载
+3. 重启服务器，或使用 `tool reload` 热重载
 
 ### 8.6 异步约定
 
@@ -447,7 +464,7 @@ graph LR
 
 **Q：游戏内命令没反应？**
 1. 确认客户端已成功连接 WebSocket（查看服务器日志）
-2. 确认前缀正确（默认 `!`，如 `!t:help`）
+2. 确认前缀正确（默认 `!`，如 `!tool help`）
 3. 检查 `permission.json` 中玩家权限等级
 4. 检查命令限流是否触发（`rateLimit.command.enabled`）
 
