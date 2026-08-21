@@ -212,12 +212,12 @@ rateLimit = {
 
 ### 6.1 命令框架（`lib/command.py`）
 
-内置模组统一采用**单入口命令**：`<前缀><入口> <方法> <参数...>`。入口命令声明字符串参数（方法 + 最多 5 个参数），方法分派与参数类型校验在 Mod 内部完成，`help` 方法可列出全部方法。
+内置模组统一采用**单入口命令**：`<前缀><入口> <方法> <参数...>`。入口命令声明字符串参数（方法 + 最多 5 个参数），方法分派与参数类型校验在 Mod 内部完成，每个入口输入 `help` 可列出该模组全部方法；全局 `help` 命令分页显示全部命令。
 
 声明式命令定义，支持链式调用：
 
 ```python
-Command.create("tool", "工具命令（方法: help/search/send/cmd/ping/...）")
+Command.create("tool", "工具命令（方法: search/send/cmd/ping/...）")
     .add_string("方法", False)          # 必选字符串参数
     .add_optional_string("参数1")        # 可选参数
     .add_optional_string("参数2")
@@ -252,13 +252,18 @@ Command.create("tool", "工具命令（方法: help/search/send/cmd/ping/...）"
 
 ### 6.5 内置命令速查
 
-所有内置命令均为单入口格式，`help` 方法可查看该模组全部方法。
+所有内置命令均为单入口格式，`help` 方法可查看该模组全部方法；全局 `help` 命令分页显示全部命令。
+
+**全局命令帮助（`help`）**
+
+| 命令 | 权限 | 说明 |
+|------|------|------|
+| `help [页码]` | normal | 分页显示全部可用命令（每页 5 条，`help 2` 翻页） |
 
 **Tool（`tool`）**
 
 | 命令 | 权限 | 说明 |
 |------|------|------|
-| `tool help [页码]` | normal | 命令帮助（分页） |
 | `tool search <关键词> [页码]` | normal | 搜索命令 |
 | `tool send <消息>` | op | 向外部发送消息 |
 | `tool tellall <true\|false>` | op | 查看/切换 tell 转发模式 |
@@ -289,7 +294,7 @@ Command.create("tool", "工具命令（方法: help/search/send/cmd/ping/...）"
 |------|------|------|------|
 | `AI` | `mod.ai` | `ai` | AI 对话：单次 / 上下文模式；`chatCooldown` 冷却；服务端静态部分负责清理 |
 | `PermissionCommands` | `mod.permission` | `perm` | 游戏内权限命令（query/add/remove） |
-| `Tool` | `mod.tool` | `tool` | 命令帮助、搜索、SAPI 控制、主客户端切换、Mod 重载 |
+| `Tool` | `mod.tool` | `tool` | 全局命令帮助（`help`）、搜索、SAPI 控制、主客户端切换、Mod 重载 |
 | `Position` | `mod.position` | `pos` | A/B 点标记、距离/偏移计算、区域填充（fill）、结构复制/粘贴/剪切；大区域按 64×64 切分为 tickingarea（上限 100 区块） |
 | `Music` | `mod.music` | `music` | 解析 MIDI/JSON，MIDI 音色映射 MC note 音效，`playsound` 播放；文件名有路径穿越防护 |
 | `MCFunc` | `mod.mcfunc` | `function` | 加载执行 `.mcfunction`，嵌套调用（深度上限 16）、定时循环 |
@@ -464,7 +469,7 @@ graph LR
 
 **Q：游戏内命令没反应？**
 1. 确认客户端已成功连接 WebSocket（查看服务器日志）
-2. 确认前缀正确（默认 `!`，如 `!tool help`）
+2. 确认前缀正确（默认 `!`，如 `!help`）
 3. 检查 `permission.json` 中玩家权限等级
 4. 检查命令限流是否触发（`rateLimit.command.enabled`）
 
