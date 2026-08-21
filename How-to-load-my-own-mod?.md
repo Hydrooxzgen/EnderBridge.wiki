@@ -81,7 +81,7 @@ mods = {
 ```
 
 > 把文件放在 `mod/` 目录下，例如 `mod/mymod.py`，路径就是 `"mod.mymod"`。
-> 支持子目录，例如 `mod/litematic/main.py` → `"mod.litematic.main"`（参考内置的 Litematic Mod）。
+> 支持子目录，例如 `mod/ezmatic/main.py` → `"mod.ezmatic.main"`（参考内置的 Ezmatic Mod）。
 
 **修改配置后需要重启 EnderBridge 才能生效**（`py -B main.py`）。
 运行后日志会出现：
@@ -109,46 +109,67 @@ from lib.permission import PermissionManager
 class Mod:
     """我的自定义客户端 Mod"""
 
+    # 方法表: (方法名, 参数格式, 描述, 所需权限等级)
+    MY_METHODS = [
+        ("hello", "<名字>", "打个招呼", 0),
+        ("where", "", "查看自己坐标", 0),
+        ("alert", "<内容>", "全服广播", 2),
+    ]
+
     def __init__(self, client):
         self.client = client  # 保存连接,后续用 self.client 发送消息/执行命令
 
     def onCommand(self):
-        """返回命令映射表:按权限等级分类"""
+        """返回命令映射表:单入口命令注册在最低权限等级"""
         return {
             "normal": [
-                # 所有玩家可用
-                Command.create("m:hello", "打个招呼")
-                .add_string("名字", True)          # 必选参数:名字
-                .set_func(self._cmd_hello),
-
-                Command.create("m:where", "查看自己坐标")
-                .set_func(self._cmd_where),
+                Command.create("mymod", "我的模组（方法: hello/where/alert）")
+                .add_string("方法", False)
+                .add_optional_string("参数1")
+                .add_optional_string("参数2")
+                .add_optional_string("参数3")
+                .add_optional_string("参数4")
+                .add_optional_string("参数5")
+                .set_func(self._cmd_mymod),
             ],
-            "op": [
-                # OP 以上可用
-                Command.create("m:alert", "全服广播")
-                .add_string("内容", True)
-                .set_func(self._cmd_alert),
-            ],
-            # "user"、"owner" 也是合法的键,可不写
         }
 
-    # ---- 命令处理函数(sender = 发送者玩家名) ----
+    # ---- 单入口分派器(sender = 发送者玩家名) ----
 
-    async def _cmd_hello(self, sender, name):
-        await self.client.tell(f"§e你好, §b{name}§e!我是你的自定义 Mod~", sender)
+    async def _cmd_mymod(self, sender, method, p1=None, p2=None, p3=None, p4=None, p5=None):
+        if method == "hello":
+            if p1 is None:
+                await self.client.tell("§c参数不足：<前缀>mymod hello <名字>", sender)
+                return
+            await self.client.tell(f"§e你好, §b{p1}§e!我是你的自定义 Mod~", sender)
 
-    async def _cmd_where(self, sender):
-        pos = await self.client.getPosition(sender)
-        if not pos:
-            await self.client.tell("§c获取坐标失败", sender)
-            return
-        await self.client.tell(
-            f"§a你的坐标: x={pos['x']:.1f} y={pos['y']:.1f} z={pos['z']:.1f}", sender
-        )
+        elif method == "where":
+            pos = await self.client.getPosition(sender)
+            if not pos:
+                await self.client.tell("§c获取坐标失败", sender)
+                return
+            await self.client.tell(
+                f"§a你的坐标: x={pos['x']:.1f} y={pos['y']:.1f} z={pos['z']:.1f}", sender
+            )
 
-    async def _cmd_alert(self, sender, content):
-        await self.client.tellAll(f"§d[广播] {content}")
+        elif method == "alert":
+            # 权限检查:需 op(2) 以上
+            perm = await PermissionManager.query(sender)
+            if isinstance(perm, Exception):
+                await self.client.tell("§c权限查询失败", sender)
+                return
+            if perm < 2:
+                await self.client.tell("§c权限不足", sender)
+                return
+            if p1 is None:
+                await self.client.tell("§c参数不足：<前缀>mymod alert <内容>", sender)
+                return
+            await self.client.tellAll(f"§d[广播] {p1}")
+
+        else:
+            await self.client.tell(
+                f"§c未知方法: {method}（输入 <前缀>mymod help 查看全部方法）", sender
+            )
 ```
 
 然后在 `config.py` 注册：
@@ -168,14 +189,13 @@ mods = {
 重启后，在游戏聊天框输入（默认前缀是 `!`，可在配置 `commandPrefix` 修改）：
 
 ```
-!m:hello Steve
-!m:where
-!m:alert 大家好
+!mymod hello Steve
+!mymod where
+!mymod alert 大家好
+!mymod help
 ```
 
-**命令处理函数的签名规则**：`async def _cmd_xxx(self, sender, *params)`
-- `sender`：触发命令的玩家名（字符串）
-- `*params`：顺序对应你在链式调用里添加的参数
+**内置模组都采用这种「单入口 + 方法分派」模型**：入口命令只声明字符串参数（方法 + 最多 5 个参数），方法分派与类型校验在 Mod 内部完成，每个方法可独立设置权限等级。
 
 > 处理函数**建议写成 `async def`**；框架用 `_call_maybe_async` 兼容同步函数，但异步才能用 `await`。
 
@@ -227,7 +247,7 @@ Command.create("命令名", "描述")          # 创建
 - 参数用 `Command.parse_args(input_)` 解析，**支持双引号包裹含空格参数**：
 
 ```
-!m:hello "Steve Jobs"
+!mymod hello "Steve Jobs"
 ```
 解析结果：`["Steve Jobs"]`。双引号未闭合会抛 `ValueError`。
 
@@ -429,7 +449,7 @@ mods = {
 }
 ```
 
-> 服务端 Mod 也能定义 `commands` 字典（参考 `mod/read.py` 的 `p:list`、`p:reload` 等终端命令），
+> 服务端 Mod 也能定义 `commands` 字典（参考 `mod/read.py` 的 `read list`、`read reload` 等终端命令），
 > 在 EnderBridge 的终端里直接输入命令名触发。
 
 ---
@@ -446,24 +466,24 @@ mods = {
 
 ### 9.2 游戏内热重载（客户端 Mod）
 
-使用内置 Tool Mod 的 `t:reload` 命令（需要 **Owner** 权限）：
+使用内置 Tool Mod 的 `tool reload` 命令（需要 **Owner** 权限）：
 
 ```
-!t:reload            # 重载当前连接的全部客户端 Mod
-!t:reload MyMod      # 只重载 MyMod
+!tool reload            # 重载当前连接的全部客户端 Mod
+!tool reload MyMod      # 只重载 MyMod
 ```
 
 重载过程：调用旧实例的 `onDestroy` → 清除订阅/存储 → `_reimport_mod()` 绕过缓存重新导入 → 重新实例化 → 重新收集命令。
 
-> 注意：`t:reload` 只能重载**客户端 Mod**；修改 `config.py` 新增/删除 Mod 仍需重启进程。
+> 注意：`tool reload` 只能重载**客户端 Mod**；修改 `config.py` 新增/删除 Mod 仍需重启进程。
 
 ### 9.3 终端重载（服务端 Mod）
 
 在 EnderBridge 终端输入（read Mod 提供的命令）：
 
 ```
-p:reload     # 重载所有服务端 Mod + 所有客户端 Mod 全部实例
-p:mod        # 列出所有服务端 Mod 与客户端 Mod
+read reload     # 重载所有服务端 Mod + 所有客户端 Mod 全部实例
+read mod        # 列出所有服务端 Mod 与客户端 Mod
 ```
 
 ### 9.4 开发建议
@@ -472,8 +492,8 @@ p:mod        # 列出所有服务端 Mod 与客户端 Mod
 py -B main.py        # 用 -B 启动,避免 __pycache__ 干扰
 ```
 
-改客户端 Mod 代码 → 游戏里 `!t:reload MyMod` → 立即生效，不用重启。
-改服务端 Mod 代码 → 终端 `p:reload` 或重启进程。
+改客户端 Mod 代码 → 游戏里 `!tool reload MyMod` → 立即生效，不用重启。
+改服务端 Mod 代码 → 终端 `read reload` 或重启进程。
 
 ---
 
@@ -490,11 +510,11 @@ py -B main.py        # 用 -B 启动,避免 __pycache__ 干扰
 ### Q2：命令输入了没反应
 
 依次检查：
-1. **前缀**：默认 `!`，你输入的是 `!m:hello` 而不是 `m:hello`
-2. **权限**：命令在 `onCommand` 的哪个键里？Owner 命令只有 owner 能用
+1. **前缀**：默认 `!`，你输入的是 `!mymod hello` 而不是 `mymod hello`
+2. **权限**：方法表里该方法的权限等级？Owner 方法只有 owner 能用
 3. **限流**：`rateLimit.command.enabled` 是否为 True？窗口内命令数是否超限
 4. **参数**：必选参数是否齐全？可选参数不能排在必选参数前
-5. **重载**：修改后是否执行了 `!t:reload` 或重启
+5. **重载**：修改后是否执行了 `!tool reload` 或重启
 
 ### Q3：命令报 "未知的命令 xxx，权限受限"
 
