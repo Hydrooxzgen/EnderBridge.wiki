@@ -153,8 +153,16 @@ python main.py update 路径/到/新版本.zip
 
 ### 4.2 鉴权
 
-- `webuiConfig.token` 留空：仅限本机访问，无鉴权
-- 设置令牌后：访问需在登录页输入令牌，API 通过 `X-Auth-Token` 请求头校验，缺失或错误返回 401
+登录页输入令牌（`token`）后进入两种身份之一：
+
+| 身份 | 进入方式 | 可访问功能 |
+|------|----------|------------|
+| **管理员** | 令牌正确 | 全部功能：仪表盘 / 权限管理 / 功能设置 / Mod 管理（含重载） |
+| **访客（Guest）** | 令牌错误，或点击「以访客身份浏览 (Guest)」 | 仅基础功能：仪表盘 / Mod 列表（只读，无管理操作） |
+
+- `webuiConfig.token` 留空：仅限本机访问，直接以管理员身份进入，无鉴权
+- 设置令牌后：登录页校验令牌（`POST /api/auth`），正确 → 管理员；错误 → 访客模式
+- API 鉴权：管理员通过 `X-Auth-Token` 请求头校验；访客通过 `X-Auth-Guest: 1` 请求头标记，访问管理接口返回 403；缺失或错误返回 401
 
 ### 4.3 配置（`config.py` 的 `webuiConfig`）
 
@@ -162,19 +170,22 @@ python main.py update 路径/到/新版本.zip
 webuiConfig = {
     "enabled": True,     # 是否启用 Web 管理界面
     "port": 18888,       # 监听端口
-    "token": "",         # 管理令牌，非空时访问需登录
+    "token": "",         # 管理令牌，非空时访问需登录（正确=管理员，错误/访客=仅基础功能）
 }
 ```
 
 ### 4.4 REST API
 
-| 接口 | 方法 | 说明 |
-|------|------|------|
-| `/api/status` | GET | 公共状态（无需鉴权）：名称 / 端口 / 客户端数 / 运行时间 |
-| `/api/config` | GET / PUT | 读取 / 保存配置 |
-| `/api/permissions` | GET / PUT | 读取 / 保存权限 |
-| `/api/mods` | GET | Mod 列表与可导入性 |
-| `/api/mods/reload-all` | POST | 重载所有服务端 Mod |
+| 接口 | 方法 | 鉴权 | 说明 |
+|------|------|------|------|
+| `/api/status` | GET | 公共 | 状态：名称 / 端口 / 客户端数 / 运行时间 / 令牌是否已设置 |
+| `/api/auth` | POST | 公共 | 校验令牌，返回身份：`{"ok": true, "role": "admin"}` 或 `{"ok": true, "role": "guest"}` |
+| `/api/config` | GET / PUT | 管理员 | 读取 / 保存配置 |
+| `/api/permissions` | GET / PUT | 管理员 | 读取 / 保存权限 |
+| `/api/mods` | GET | 管理员 / 访客 | Mod 列表与可导入性 |
+| `/api/mods/reload-all` | POST | 管理员 | 重载所有服务端 Mod |
+
+> 鉴权列说明：公共 = 无需鉴权；管理员 = 需 `X-Auth-Token`；管理员 / 访客 = 两者均可（访客需 `X-Auth-Guest: 1`）。访客访问管理接口返回 403，未授权返回 401。
 
 > 保存配置时旧 `config.py` 自动备份为 `config.py.bak`。部分设置（名称 / 端口）需重启生效，权限与 Mod 重载即时生效。
 
