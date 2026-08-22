@@ -122,7 +122,7 @@ python main.py update 路径/到/新版本.zip
 | 基础设置 | 命令前缀 | `!` |
 | 基础设置 | 日志等级 | `info` |
 | 基础模组 | 客户端模组开关（权限命令 / 工具 / 坐标 / 音乐 / MCFunc / MoreWS / Ezmatic / 图片） | 全部开 |
-| 基础模组 | 服务端模组开关（读取 / 刷屏） | 开 |
+| 基础模组 | 服务端模组开关（聊天 / 终端、刷屏） | 开 |
 | 高级模组 | AI 对话（客户端 + 服务端） | 开 |
 | 高级模组 | QQ 群互通 | 关 |
 | AI 设置 | API Key | 空（留空不启用 AI） |
@@ -392,7 +392,8 @@ Command.create("tool", "工具命令（方法: search/send/cmd/ping/...）")
 
 | 名称 | 模块 | 入口 | 功能 |
 |------|------|------|------|
-| `read` | `mod.read` | `read` | 终端交互：测试、列连接、重载 Mod、列 Mod、bye、刷屏等 |
+| `chat` | `mod.read` | `chat` | 终端交互 / 聊天：测试、列连接、重载 Mod、列 Mod、bye、换行发言等（终端与游戏内均可用） |
+| `spam` | `mod.spam` | `spam` | 刷屏：attack、count、crash、clear、ad、repeat、stop（终端与游戏内均可用） |
 | `AI` | `mod.ai` | - | 静态清理任务（不绑定具体客户端，实时取 `Current.client`） |
 
 ---

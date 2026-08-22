@@ -66,7 +66,8 @@ mods = {
         "MyMod": "mod.mymod",      # <-- 在这里加你自己的客户端 Mod
     },
     "server": {
-        "read": "mod.read",
+        "chat": "mod.read",
+        "spam": "mod.spam",
         "AI": "mod.ai",
     },
 }
@@ -451,13 +452,13 @@ class Mod:
 mods = {
     "client": { ... },
     "server": {
-        "read": "mod.read",
+        "chat": "mod.read",
         "MyServer": "mod.myserver",
     },
 }
 ```
 
-> 服务端 Mod 也能定义 `commands` 字典（参考 `mod/read.py` 的 `read list`、`read reload` 等终端命令），
+> 服务端 Mod 也能定义 `commands` 字典（参考 `mod/read.py` 的 `chat list`、`chat reload` 等终端命令），
 > 在 EnderBridge 的终端里直接输入命令名触发。
 
 ---
