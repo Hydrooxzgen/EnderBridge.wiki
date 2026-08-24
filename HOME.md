@@ -78,8 +78,8 @@ python main.py
 |------|------|
 | `python main.py` | 正常启动服务器 |
 | `python main.py --reset-all` | 一键重置：删除 `config.py` / `permission.json` 及其备份，并将模板 `is_first_run` 复位为 `True`，立即退出 |
-| `python main.py update <压缩包>` | 一键升级：从新版本压缩包升级，保留设置与用户数据，完成后立即退出 |
-| `python setup.py` | 安装 / 检测依赖 |
+| `python main.py update <压缩包>` | 一键升级：从新版本压缩包升级，保留设置与用户数据，完成后立即退出 || `python main.py export [路径]` | 一键导出：将项目代码打包为 zip（排除用户数据），配合 update 使用 |
+| `python main.py --load-without-config` | 无配置启动：跳过向导，直接使用默认配置运行 || `python setup.py` | 安装 / 检测依赖 |
 | `python setup.py --check` | 仅检测依赖是否齐全 |
 
 ### 2.4 一键升级（`update`）
@@ -97,6 +97,8 @@ python main.py update 路径/到/新版本.zip
 3. **解压覆盖**：仅覆盖代码文件（`main.py`、`setup.py`、`lib/`、`mod/`、模板、文档等）
 4. **保留数据**：`config.py` / `config.py.bak` / `permission.json` / `permission.json.bak`、`resources/`、`structures/`、`logs/`、`.git/` 及自定义文件全部不动；不删除多余文件，自定义 Mod 等保留
 5. **完成退出**：提示重新运行 `python main.py` 启动新版本
+
+> **WebUI 在线更新**：通过 Web 管理界面的「检查更新」页面可直接从 GitHub Release 更新。更新后服务器自动重启，浏览器通过两阶段轮询（Phase 1 等待旧进程关闭 → Phase 2 等待新进程恢复）自动探测服务器状态，恢复后自动跳转到仪表盘。支持端口偏移检测（覆盖 basePort ~ basePort+9 共 10 个端口），带 3 秒超时防止单端口卡死。Windows 上额外等待 3 秒确保 TCP 端口释放。
 
 > 升级不清理旧版本遗留文件；若新版配置模板结构变化导致启动异常，可运行 `python main.py --reset-all` 重新配置。
 
@@ -155,10 +157,11 @@ python main.py update 路径/到/新版本.zip
 
 | 页面 | 功能 |
 |------|------|
-| 📊 仪表盘 | 服务器名称、WebSocket 端口、Web 端口、客户端连接数、运行时间、令牌是否已设置 |
+| 📊 仪表盘 | 服务器名称、WebSocket 端口、Web 端口、客户端连接数、运行时间、令牌是否已设置；根路径 `/` 直接进入 |
 | 👥 权限管理 | 在线查看与编辑 `owner` / `op` / `user` / `blocker` 四级权限，保存后**即时生效** |
 | ⚙️ 功能设置 | 名称、端口、命令前缀、日志等级；音乐 / QQ 开关；命令限流；Web 管理自身（启用 / 端口 / 令牌） |
 | 🧩 Mod 管理 | 查看客户端 / 服务端 Mod 列表与可导入状态，一键重载所有服务端 Mod |
+| 🔄 检查更新 | 检查 GitHub Release 新版本，在线更新 / 降级；更新后自动探测服务器恢复并跳转仪表盘 |
 
 ### 4.2 鉴权
 
@@ -188,12 +191,19 @@ webuiConfig = {
 
 | 接口 | 方法 | 鉴权 | 说明 |
 |------|------|------|------|
-| `/api/status` | GET | 公共 | 状态：名称 / 端口 / 客户端数 / 运行时间 / 令牌是否已设置 |
+| `/api/status` | GET | 公共 | 状态：名称 / 端口 / Web 端口 / 客户端数 / 运行时间 / 版本 / 令牌是否已设置 |
 | `/api/auth` | POST | 公共 | 校验令牌：`{"ok": true, "role": "admin"}` 或 `{"ok": false, "message": "密码错误,请重新输入"}` |
 | `/api/config` | GET / PUT | 管理员 | 读取 / 保存配置 |
 | `/api/permissions` | GET / PUT | 管理员 | 读取 / 保存权限 |
 | `/api/mods` | GET | 管理员 / 访客 | Mod 列表与可导入性 |
 | `/api/mods/reload-all` | POST | 管理员 | 重载所有服务端 Mod |
+| `/api/update/check` | GET | 管理员 | 检查 GitHub 最新 Release 是否有新版本 |
+| `/api/update/install` | POST | 管理员 | 从 GitHub Release 或本地压缩包执行更新 |
+| `/api/update/upload` | POST | 管理员 | 上传压缩包用于更新 |
+| `/api/update/releases` | GET | 管理员 | 分页获取所有 Release 列表 |
+| `/api/restart` | POST | 管理员 | 一键重启服务器 |
+| `/api/release-notes` | GET | 公共 | 获取当前版本 Release Notes |
+| `/api/console` | POST | 管理员 | 向 MCBE 客户端发送命令并返回结果 |
 
 > 鉴权列说明：公共 = 无需鉴权；管理员 = 需 `X-Auth-Token`；管理员 / 访客 = 两者均可（访客需 `X-Auth-Guest: 1`）。访客访问管理接口返回 403，未授权返回 401。
 
