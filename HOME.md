@@ -121,7 +121,7 @@ python main.py update 路径/到/新版本.zip
 |------|--------|--------|
 | 基础设置 | 服务器名称 | `EnderBridge` |
 | 基础设置 | WebSocket 端口 | `8800` |
-| 基础设置 | 命令前缀 | `!` |
+| 基础设置 | 命令前缀 | `$` |
 | 基础设置 | 日志等级 | `info` |
 | 基础模组 | 客户端模组开关（权限命令 / 工具 / 坐标 / 音乐 / MCFunc / MoreWS / Ezmatic / 图片） | 全部开 |
 | 基础模组 | 服务端模组开关（聊天 / 终端、刷屏） | 开 |
@@ -221,7 +221,7 @@ webuiConfig = {
 |--------|------|--------|------|
 | `wsConfig.name` | str | `"EnderBridge"` | WebSocket 服务器名称 |
 | `wsConfig.port` | int | `8800` | WebSocket 监听端口 |
-| `commandPrefix` | str | `"!"` | 游戏内命令前缀 |
+| `commandPrefix` | str | `"$"` | 游戏内命令前缀 |
 | `logLevel` | str | `"info"` | `debug` < `info` < `warning` < `error` |
 | `sapiConfig.gmsg` | str | `"gmsg"` | 取消息列表命令 |
 | `sapiConfig.smsg` | str | `"smsg"` | 设置消息命令 |
@@ -447,15 +447,15 @@ Command.create("tool", "工具命令（方法: search/send/cmd/ping/...）")
 
 **使用流程**：
 1. 在配置中启用 Bot Mod（`mods.client` 添加 `"Bot": "mod.bot"`），配置 `botConfig` 中的服务器地址和端口
-2. 启动服务器，使用 `!bot start` 启动 Bot 进程
-3. 使用 `!bot spawn <玩家名>` 在主客户端位置生成假人
-4. 使用 `!bot move` / `!bot chat` / `!bot remove` 管理假人
-5. 使用 `!bot stop` 停止 Bot 进程
+2. 启动服务器，使用 `$bot start` 启动 Bot 进程
+3. 使用 `$bot spawn <玩家名>` 在主客户端位置生成假人
+4. 使用 `$bot move` / `$bot chat` / `$bot remove` 管理假人
+5. 使用 `$bot stop` 停止 Bot 进程
 
 **注意事项**：
 - `offline` 必须为 `True`（离线模式），否则需要 Xbox Live 认证
 - 假人通过 RakNet 协议直连服务器，与 WebSocket 客户端走的是完全独立的连接
-- Bot 进程在服务器停止时自动终止，也可以通过 `!bot stop` 手动停止
+- Bot 进程在服务器停止时自动终止，也可以通过 `$bot stop` 手动停止
 - `version` 留空（`None`）时自动检测服务器协议版本
 
 ### 服务端模组（`config.mods.server`）
@@ -634,7 +634,7 @@ graph LR
 
 **Q：游戏内命令没反应？**
 1. 确认客户端已成功连接 WebSocket（查看服务器日志）
-2. 确认前缀正确（默认 `!`，如 `!help`）
+2. 确认前缀正确（默认 `$`，如 `$help`）
 3. 检查 `permission.json` 中玩家权限等级
 4. 检查命令限流是否触发（`rateLimit.command.enabled`）
 
