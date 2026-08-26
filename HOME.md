@@ -126,6 +126,7 @@ python main.py update 路径/到/新版本.zip
 | 基础模组 | 客户端模组开关（权限命令 / 工具 / 坐标 / 音乐 / MCFunc / MoreWS / Ezmatic / 图片） | 全部开 |
 | 基础模组 | 服务端模组开关（聊天 / 终端、刷屏） | 开 |
 | 高级模组 | AI 对话（客户端 + 服务端） | 开 |
+| 高级模组 | 假人 Bot（Tab 列表玩家） | 关 |
 | 高级模组 | QQ 群互通 | 关 |
 | AI 设置 | API Key | 空（留空不启用 AI） |
 | AI 设置 | Base URL | `https://api.deepseek.com` |
@@ -143,6 +144,7 @@ python main.py update 路径/到/新版本.zip
 | 高级配置 | Web 管理启用 / 端口 / 管理令牌 | 开 / 18888 / 空 |
 | 高级配置 | SAPI 群聊 / 私聊指令 | `gmsg` / `smsg` |
 | 高级配置 | Utils：tellall 转发为 tell / 启用轮询 | 关 / 开 |
+| Bot 设置 | 服务器地址 / 端口 / 玩家名 / 离线模式 / 版本 | `127.0.0.1` / `19132` / `FakeBot` / 开 / 空 |
 
 > 勾选/取消勾选模组会即时显示/隐藏对应配置区（AI、音乐、QQ、刷屏、资源路径行）。
 > 校验规则：服务器名称非空、端口 1–65535、日志等级合法、限流启用时窗口与次数必须为正整数、广告推送间隔为非负整数。
@@ -236,11 +238,35 @@ webuiConfig = {
 | `basePath` | dict | 相对路径 | music / mcfunc / ezmatic / image 资源路径 |
 | `rateLimit.command` | dict | 关闭 | enabled / windowMs / maxPerWindow |
 | `webuiConfig` | dict | 开 / 18888 / 空 | Web 管理界面：enabled / port / token |
+| `botConfig` | dict | 见下表 | 假人 Bot：host / port / username / offline / version |
 | `spam` | dict | 示例 | 刷屏数据（attack / ad / adInterval） |
 
 > **命名兼容**：核心模块同时兼容驼峰与下划线写法（`rateLimit`/`rate_limit`、`logLevel`/`log_level`、`commandPrefix`/`command_prefix`），`lib/command.py` 与 `lib/logger.py` 会先尝试驼峰再回退下划线。
 
-### 5.2 平台检测（`config.example.py` 内置）
+### 5.2 Bot 配置（`config.py` 的 `botConfig`）
+
+| 配置项 | 类型 | 默认值 | 说明 |
+|--------|------|--------|------|
+| `host` | str | `"127.0.0.1"` | MCBE 服务器地址 |
+| `port` | int | `19132` | MCBE 服务器端口（RakNet） |
+| `username` | str | `"FakeBot"` | 假人玩家名称 |
+| `offline` | bool | `True` | 离线模式（跳过 Xbox Live 认证，必须为 `True`） |
+| `version` | str | `None` | MCBE 协议版本（留空自动检测） |
+
+> 假人通过 `bedrock-protocol`（Node.js）使用 RakNet 直连服务器，协议层与游戏客户端完全一致，因此会出现在 Tab 列表和游戏世界中。
+> 首次启动时自动执行 `npm install` 安装依赖。
+
+```python
+botConfig = {
+    "host": "127.0.0.1",
+    "port": 19132,
+    "username": "FakeBot",
+    "offline": True,
+    "version": None,
+}
+```
+
+### 5.3 平台检测（`config.example.py` 内置）
 
 ```python
 platform = {
@@ -253,7 +279,7 @@ platform = {
 
 `resolvePath(relPath)` 对所有平台统一返回相对路径写法；传入绝对路径（`/` 开头或盘符）则原样返回。
 
-### 5.3 命令限流（`rateLimit.command`）
+### 5.4 命令限流（`rateLimit.command`）
 
 ```python
 rateLimit = {
@@ -371,6 +397,18 @@ Command.create("tool", "工具命令（方法: search/send/cmd/ping/...）")
 | `tool mod` | owner | 显示所有客户端 Mod |
 | `tool exec <命令>` | owner | 在服务器终端执行命令 |
 
+**Bot（`bot`）**
+
+| 命令 | 权限 | 说明 |
+|------|------|------|
+| `bot start` | owner | 启动假人 Bot 进程（Node.js） |
+| `bot stop` | owner | 停止假人 Bot 进程 |
+| `bot spawn <玩家名>` | owner | 在主客户端位置生成一个假人，出现在 Tab 列表和游戏世界中 |
+| `bot remove <玩家名>` | owner | 从 Tab 列表移除一个假人 |
+| `bot move <玩家名> <x> <y> <z>` | owner | 将假人传送到指定坐标 |
+| `bot chat <玩家名> <消息>` | owner | 让假人发送一条聊天消息 |
+| `bot list` | owner | 列出所有在线假人 |
+
 **权限（`perm`）**
 
 | 命令 | 权限 | 说明 |
@@ -388,6 +426,7 @@ Command.create("tool", "工具命令（方法: search/send/cmd/ping/...）")
 | 名称 | 模块 | 入口 | 功能 |
 |------|------|------|------|
 | `AI` | `mod.ai` | `ai` | AI 对话：单次 / 上下文模式；`chatCooldown` 冷却；服务端静态部分负责清理 |
+| `Bot` | `mod.bot` | `bot` | 假人管理：通过 Node.js bedrock-protocol 连接 MCBE 服务器生成假人（Tab 列表 + 游戏世界） |
 | `PermissionCommands` | `mod.permission` | `perm` | 游戏内权限命令（query/add/remove） |
 | `Tool` | `mod.tool` | `tool` | 全局命令帮助（`help`）、搜索、SAPI 控制、主客户端切换、Mod 重载 |
 | `Position` | `mod.position` | `pos` | A/B 点标记、距离/偏移计算、区域填充（fill）、结构复制/粘贴/剪切；大区域按 64×64 切分为 tickingarea（上限 100 区块） |
@@ -397,6 +436,27 @@ Command.create("tool", "工具命令（方法: search/send/cmd/ping/...）")
 | `Ezmatic` | `mod.ezmatic.main` | `ezmatic` | 解析 Java 版 `.litematic`（NBT），导入为 MCBE 建筑；预览、世界差异检查、修复、导出 `.mcstructure` |
 | `ImageMod` | `mod.image.main` | `image` | 图片转像素画：PIL 读取，HSV/LAB 颜色匹配 `blocks.json` 调色板，setblock/fill 生成 |
 | `QQ` | `mod.qq.main` | `qq` | NapCat（OneBot v11）WebSocket 连接；QQ 群 ↔ 游戏内消息互通；API 请求通过 echo 字段关联请求与响应 |
+
+### Bot 假人详解
+
+**工作原理**：Bot 使用 Node.js `bedrock-protocol` 库通过 RakNet 直连 MCBE 服务器（与真实客户端相同的协议层），因此假人会出现在 Tab 列表和游戏世界中。Python 控制器（`mod/bot.py`）通过 stdin/stdout 与 Node.js 进程通信。
+
+**依赖要求**：
+- Node.js 16+（需在系统 PATH 中）
+- 首次启动时自动 `npm install` 安装 `bedrock-protocol` 依赖
+
+**使用流程**：
+1. 在配置中启用 Bot Mod（`mods.client` 添加 `"Bot": "mod.bot"`），配置 `botConfig` 中的服务器地址和端口
+2. 启动服务器，使用 `!bot start` 启动 Bot 进程
+3. 使用 `!bot spawn <玩家名>` 在主客户端位置生成假人
+4. 使用 `!bot move` / `!bot chat` / `!bot remove` 管理假人
+5. 使用 `!bot stop` 停止 Bot 进程
+
+**注意事项**：
+- `offline` 必须为 `True`（离线模式），否则需要 Xbox Live 认证
+- 假人通过 RakNet 协议直连服务器，与 WebSocket 客户端走的是完全独立的连接
+- Bot 进程在服务器停止时自动终止，也可以通过 `!bot stop` 手动停止
+- `version` 留空（`None`）时自动检测服务器协议版本
 
 ### 服务端模组（`config.mods.server`）
 
