@@ -67,9 +67,9 @@ python main.py
 启动流程：
 
 1. 检测 `websockets` 依赖，缺失则自动安装
-2. 检测 `config.py`，缺失则从 `config.example.py` 模板自动生成
+2. 检测配置文件：优先 `config.json`（b0.3.6 标准），不存在则检测 `config.py`（b0.1.0 标准），都不存在则从 `config.example.json` 模板自动生成
 3. 检测 `permission.json`，缺失则从 `permission.example.json` 复制
-4. 读取 `config.example.py` 中的 `is_first_run` 标记，为 `True` 时启动配置向导
+4. 读取配置中的 `is_first_run` 标记，为 `True` 时启动配置向导
 5. 启动 WebSocket 服务器，等待客户端连接
 
 ### 2.3 命令行参数
@@ -104,10 +104,12 @@ python main.py update 路径/到/新版本.zip
 
 ### 2.5 首次运行流程
 
-1. `config.example.py` 中 `is_first_run = True`（模板默认）→ 自动启动配置向导
+1. `config.example.json` 中 `is_first_run: true`（模板默认）→ 自动复制为 `config.json`，检测到首次运行后启动配置向导
 2. 浏览器打开 `http://127.0.0.1:18888`，填写配置并保存（含 Web 管理端口设置）
-3. 保存后自动生成 `config.py` 与 `permission.json`（旧文件备份为 `.bak`），模板标记写为 `False`
+3. 保存后自动生成 `config.json` 与 `permission.json`（旧文件备份为 `.bak`），模板标记写为 `false`
 4. **保存后自动启动服务器**；此后每次启动，Web 管理界面都会自动监听配置的端口
+
+> **配置格式说明**：b0.3.6 起默认使用 JSON 格式配置文件（`config.json`）。旧版本的 Python 格式（`config.py`）仍受支持，可随时通过 `--migrate-config` 升级或 `--downgrade-config` 降级。
 
 ---
 
@@ -161,7 +163,8 @@ python main.py update 路径/到/新版本.zip
 |------|------|
 | 📊 仪表盘 | 服务器名称、WebSocket 端口、Web 端口、客户端连接数、运行时间、令牌是否已设置；根路径 `/` 直接进入 |
 | 👥 权限管理 | 在线查看与编辑 `owner` / `op` / `user` / `blocker` 四级权限，保存后**即时生效** |
-| ⚙️ 功能设置 | 名称、端口、命令前缀、日志等级；音乐 / QQ 开关；命令限流；Web 管理自身（启用 / 端口 / 令牌） |
+| ⚙️ 功能设置 | 名称、端口、命令前缀、日志等级；音乐 / QQ 开关；命令限流；Web 管理自身（启用 / 端口 / 令牌）；命令别名开关 |
+| 🔧 命令别名 | 管理命令别名（添加 / 编辑 / 删除），如 `message → msg` 则 `$msg` 等同 `$message` |
 | 🧩 Mod 管理 | 查看客户端 / 服务端 Mod 列表与可导入状态，一键重载所有服务端 Mod |
 | 🔄 检查更新 | 检查 GitHub Release 新版本，在线更新 / 降级；更新后自动探测服务器恢复并跳转仪表盘 |
 
@@ -215,7 +218,9 @@ webuiConfig = {
 
 ## 5. 配置详解
 
-### 5.1 核心配置（`config.py`）
+### 5.1 核心配置（`config.json` / `config.py`）
+
+> **b0.3.6 标准**：默认使用 `config.json`（JSON 格式），同时兼容 `config.py`（Python 格式）。JSON 优先加载，Python 作为回退。
 
 | 配置项 | 类型 | 默认值 | 说明 |
 |--------|------|--------|------|
@@ -223,6 +228,7 @@ webuiConfig = {
 | `wsConfig.port` | int | `8800` | WebSocket 监听端口 |
 | `commandPrefix` | str | `"$"` | 游戏内命令前缀 |
 | `logLevel` | str | `"info"` | `debug` < `info` < `warning` < `error` |
+| `commandAliases` | dict | 见模板 | 命令别名映射（`{"message": ["msg", "m"]}`） |
 | `sapiConfig.gmsg` | str | `"gmsg"` | 取消息列表命令 |
 | `sapiConfig.smsg` | str | `"smsg"` | 设置消息命令 |
 | `features.music.playPercussion` | bool | `True` | 音乐打击乐 |
@@ -242,6 +248,26 @@ webuiConfig = {
 | `spam` | dict | 示例 | 刷屏数据（attack / ad / adInterval） |
 
 > **命名兼容**：核心模块同时兼容驼峰与下划线写法（`rateLimit`/`rate_limit`、`logLevel`/`log_level`、`commandPrefix`/`command_prefix`），`lib/command.py` 与 `lib/logger.py` 会先尝试驼峰再回退下划线。
+
+### 5.5 配置格式迁移（b0.3.6 新增）
+
+b0.3.6 引入 JSON 格式配置文件，通过 `version_manager/` 包管理配置格式的升级与降级。
+
+| 操作 | 命令 | 说明 |
+|------|------|------|
+| 升级 | `py main.py --migrate-config` | 将 `config.py` 迁移到 `config.json`，迁移后自动删除 `config.py` |
+| 降级 | `py main.py --downgrade-config` | 将 `config.json` 降级为 `config.py`，降级后自动删除 `config.json` |
+
+**version_manager 包结构**：
+
+```
+version_manager/
+  __init__.py     — 导出主要接口
+  detector.py     — 版本检测（parse_version, compare_versions, detect_version）
+  migrator.py     — 迁移调度器（注册表模式，支持 py↔json 双向迁移）
+```
+
+新增配置标准只需在 `migrator.py` 中用 `@register_migration("old_fmt", "new_fmt")` 注册迁移函数即可。
 
 ### 5.2 Bot 配置（`config.py` 的 `botConfig`）
 
