@@ -38,7 +38,7 @@ EnderBridge 是一个用 Python 编写的 Minecraft 基岩版模组加载器。�
 
 ### 技术栈
 
-- Python 3.8+（推荐 3.10+）
+- Python 3.12+
 - `websockets`（WebSocket 服务器）
 - `Pillow`（图片处理）
 - `mido`（MIDI 解析）
