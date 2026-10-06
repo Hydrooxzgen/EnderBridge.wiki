@@ -1,7 +1,7 @@
 # ⛏️ EnderBridge Wiki
 
-> Minecraft 基岩版 (Bedrock Edition) 服务器端模组加载框架
-> 通过 WebSocket 桥接游戏客户端, 以「客户端 Mod / 服务端 Mod」两层结构加载扩展。
+> Minecraft 基岩版 (Bedrock Edition) 服务器端模组加载框架与控制台管理平台
+> 通过 WebSocket 桥接游戏客户端，以「客户端 Mod / 服务端 Mod」两层架构加载扩展，并配备现代化 Web 管理面板与跨平台桌面/移动客户端。
 
 ---
 
@@ -9,41 +9,50 @@
 
 1. [项目简介](#1-项目简介)
 2. [安装部署](#2-安装部署)
-3. [配置向导](#3-配置向导)
-4. [Web 管理界面](#4-web-管理界面)
-5. [配置详解](#5-配置详解)
-6. [权限系统](#6-权限系统)
-7. [命令系统](#7-命令系统)
-8. [内置模组详解](#8-内置模组详解)
-9. [模组开发指南](#9-模组开发指南)
-10. [架构详解](#10-架构详解)
-11. [常见问题与故障排查](#11-常见问题与故障排查)
+3. [配置体系与向导](#3-配置体系与向导)
+4. [Web 管理界面 (WebUI)](#4-web-管理界面-webui)
+5. [跨平台客户端 App (桌面端与安卓端)](#5-跨平台客户端-app-桌面端与安卓端)
+6. [配置项详解 (config.json)](#6-配置项详解-configjson)
+7. [双层权限与安全防护体系](#7-双层权限与安全防护体系)
+8. [命令系统与控制台直通](#8-命令系统与控制台直通)
+9. [内置模组详解](#9-内置模组详解)
+10. [模组开发指南](#10-模组开发指南)
+11. [系统内核与高可用架构](#11-系统内核与高可用架构)
+12. [常见问题与故障排查](#12-常见问题与故障排查)
 
 ---
 
 ## 1. 项目简介
 
-EnderBridge 是一个用 Python 编写的 Minecraft 基岩版模组加载器。它启动一个 WebSocket 服务器, 等待游戏客户端连入, 然后按配置动态加载模组。
+EnderBridge 是一个专为 Minecraft 基岩版 (Bedrock Edition / BDS / 游戏客户端) 打造的高性能服务端模组加载与自动化运维框架。它启动一个 WebSocket 服务器等待游戏客户端接入，并以「客户端 Mod（随连接实例化）/ 服务端 Mod（静态守护）」两层架构提供强大的游戏内控制与外部扩展。
 
 ### 核心能力
 
 | 能力 | 说明 |
 |------|------|
-| WebSocket 桥接 | 默认监听 8800 端口, 多客户端并存, 首个连接自动成为主客户端 |
-| 两层 Mod 架构 | 客户端 Mod (每个连接实例化) + 服务端 Mod (静态加载)  |
-| 图形化配置向导 | 首次运行自动打开浏览器向导 (http://127.0.0.1:18888)  |
-| Web 管理界面 | 每次启动自动监听 18888 (可配置) , 浏览器管理权限 / 功能开关 / 仪表盘 |
-| 依赖自愈 | 缺少依赖自动安装, 配置缺失自动从模板生成 |
-| 跨平台 | Windows / Android / Linux 统一相对路径 |
+| **WebSocket 桥接** | 默认监听 `8800` 端口，支持多客户端并发连接，首个连接自动设为主客户端并支持动态热切换 |
+| **双层 Mod 架构** | 客户端 Mod（每个玩家连接独立实例，支持 SAPI/命令/消息）+ 服务端 Mod（单例后台常驻守护） |
+| **现代化 Web 管理面板** | 默认监听 `18888` 端口，单页响应式应用，提供仪表盘、用户/角色权限、配置在线热更新、Mod 扫描/热重载、控制台、创意工坊 Studio、自动化任务计划、IP 封禁防火墙与审计日志 |
+| **跨平台 App 客户端** | 基于 .NET 10 + Avalonia UI 12 构建的桌面端 (Windows/Linux/macOS) 及 Android APK 移动端控制台 |
+| **内核级系统安全锁** | `SystemFileLockManager`（Windows 内核共享句柄 / POSIX flock）运行期锁定核心配置，杜绝外部恶意注入或误删改 |
+| **解释器级安全守卫** | 基于 Python PEP 578 审计挂钩（`security_guard`），底层阻断第三方未授权 Mod 越权触碰系统文件 |
+| **看门狗与自愈守护** | `Watchdog` 毫秒级监控事件循环健康状态与线程死锁，提供自动转储堆栈与保护性自愈重启 |
+| **自动化任务计划引擎** | 原生纯 Python Cron 解析器与 Interval 定时引擎，支持游戏命令、系统指令与定时广播热调度 |
+| **创意工坊 Studio** | 在线可视化管理 MIDI 音乐、MCFunc 脚本、Ezmatic 建筑蓝图（3D 体素交互预览）与图片像素画 |
+| **全真假人 Bot 阵列** | 深度集成 Node.js `bedrock-protocol`，支持离线模式与多 Xbox Live 账号切换，假人直入 Tab 列表与世界 |
+| **配置自愈与安全热重载** | 核心配置（`config.json`、`permission.json`、`users.json`、`banlist.json`）缺失自动从模板生成与版本无感升级 |
 
 ### 技术栈
 
-- Python 3.12+
-- `websockets` (WebSocket 服务器) 
-- `Pillow` (图片处理) 
-- `mido` (MIDI 解析) 
-- `openai` (AI 对话, OpenAI 兼容接口) 
-- `websocket-client` (QQ / MoreWS 同步客户端) 
+- **服务端**：Python 3.12+ (推荐 3.13 / 3.14)
+  - `websockets` (高并发异步 WebSocket 服务)
+  - `Pillow` (像素画调色板提取与图像转换)
+  - `mido` (MIDI 序列解析与 Note 音效映射)
+  - `openai` (DeepSeek / OpenAI 兼容异步大模型)
+  - `bcrypt` / `hashlib` (密码哈希算法安全存储)
+  - `websocket-client` (QQ NapCat OneBot 同步桥接)
+- **假人引擎**：Node.js 16+ + `bedrock-protocol`
+- **桌面/移动端**：.NET 10 + Avalonia UI 12 (C#)
 
 ---
 
@@ -52,11 +61,12 @@ EnderBridge 是一个用 Python 编写的 Minecraft 基岩版模组加载器。�
 ### 2.1 安装依赖
 
 ```bash
-python setup.py            # 检测并安装缺失依赖
-python setup.py --check    # 仅检测, 不安装 (齐全退出 代码为0, 缺失退出 代码为1) 
+python setup.py            # 检测并自动安装 Python 依赖
+python setup.py --check    # 仅检测环境是否完备 (退出码 0 为正常, 1 为缺失)
 ```
 
-> 直接运行 `python main.py` 时也会自动检测依赖, 缺失会自动调用 `setup.py`。
+> 直接运行 `python main.py` 时会自动探测缺失依赖并无缝触发 `setup.py`。
+> 若需要假人 Bot 功能，请确保系统已安装 Node.js 16+（且已加入环境变量 `PATH`）。
 
 ### 2.2 启动服务器
 
@@ -64,690 +74,392 @@ python setup.py --check    # 仅检测, 不安装 (齐全退出 代码为0, 缺�
 python main.py
 ```
 
-启动流程：
-
-1. 检测 `websockets` 依赖, 缺失则自动安装
-2. 检测配置文件：优先 `config.json` (b0.3.6 标准) , 不存在则检测 `config.py` (b0.1.0 标准) , 都不存在则从 `config.example.json` 模板自动生成
-3. 检测 `permission.json`, 缺失则从 `permission.example.json` 复制
-4. 读取配置中的 `is_first_run` 标记, 为 `True` 时启动配置向导
-5. 启动 WebSocket 服务器, 等待客户端连接
+服务端启动执行流程：
+1. **环境与依赖探针**：检查 Python 解释器版本与 `websockets` 等核心依赖。
+2. **配置文件自愈与加载**：优先读取 `config/config.json`（标准现代 JSON 格式），如缺失自动由 `config.example.json` 生成，同步准备 `permission.json`、`users.json`、`banlist.json` 与 `scheduler.json`。
+3. **安全防护激活**：
+   - 挂载 `security_guard`（PEP 578 解释器级审计拦截）；
+   - 对核心配置与关键源码施加 `SystemFileLockManager` 系统级只读共享保护锁。
+4. **OOBE 向导检测**：若检测到 `is_first_run: true`，自动弹出浏览器首次配置向导。
+5. **服务监听建立**：启动 WebSocket 服务（默认 `8800`）、WebUI 管理面板服务（默认 `18888`）以及后台定时任务计划引擎与健康看门狗。
 
 ### 2.3 命令行参数
 
 | 参数 | 说明 |
 |------|------|
 | `python main.py` | 正常启动服务器 |
-| `python main.py --help` | 显示帮助信息并退出 |
-| `python main.py -h` | 相当于 `--help` |
-| `python main.py --version` | 显示当前版本 |
-| `python main.py -v` | 相当于 `--version` |
-| `python main.py --reset-all` | 一键重置：删除所有配置文件及备份, 恢复首次运行状态, 立即退出 |
-| `python main.py --load-without-config` | 无配置启动：跳过向导, 直接使用默认配置运行 |
-| `python main.py --system` | 启用系统保留账户模式 (系统保留账户仅内置管理员可编辑) |
-| `python main.py update <压缩包>` | 一键升级：从新版本压缩包升级, 保留设置与用户数据, 完成后立即退出 |
-| `python main.py export [路径]` | 一键导出：将项目代码打包为 zip (排除用户数据) , 配合 update 使用 |
-| `python setup.py` | 安装 / 检测依赖 |
-| `python setup.py --check` | 仅检测依赖是否齐全 |
+| `python main.py --help` / `-h` | 显示命令行帮助信息并退出 |
+| `python main.py --version` / `-v` | 显示当前版本号 (如 `v1.1.0.1`) |
+| `python main.py --load-without-config` | 调试模式：跳过配置文件加载，使用内置缺省参数运行 |
+| `python main.py --reset-all` | 一键初始化：删除所有生产配置及备份，复位首次运行状态 |
+| `python main.py --system` | 启用系统保留账户模式（系统预留账户仅内置管理员可编辑） |
+| `python main.py update <压缩包>` | 一键原子升级：从新版 zip/tar.gz 覆盖升级代码，绝对保留配置与资产 |
+| `python main.py export [路径]` | 一键安全导出：打包当前代码为可分发 zip（自动排除用户隐私与运行时数据） |
+| `python main.py --migrate-config` | 配置升级：将旧版 `config.py` 迁移到 `config.json` |
+| `python setup.py` | 安装或检测缺失依赖 |
 
-### 2.4 一键升级 (`update`) 
+---
 
-下载新版压缩包 (GitHub Release 的 zip / tar.gz 均可) , 运行：
+## 3. 配置体系与向导
 
-```bash
-python main.py update path/to/your/update/file.zip
+EnderBridge 采用集中化 JSON 配置结构，所有运行时配置文件均放置于 `config/` 目录下：
+
+```
+config/
+├── config.json              # 核心服务配置 (由向导生成或模板拷贝)
+├── config.example.json      # 核心配置模板
+├── permission.json          # 游戏内玩家权限名单 (owner/op/user/blocker)
+├── users.json               # WebUI 登录账户与自定义角色权限表
+├── banlist.json             # 封禁 IP 列表与自动封禁策略
+└── scheduler.json           # 自动化定时与周期任务表
 ```
 
-升级流程：
+### 3.1 首次运行图形化向导 (OOBE)
 
-1. **探测压缩包**：自动识别并剥离 GitHub 风格内层目录 (如 `EnderBridge-main/`) , 支持 zip / tar.gz / tgz / tar.bz2 / tar.xz
-2. **校验**：压缩包内必须包含 `main.py` 与 `lib/`, 否则拒绝升级且**不改动任何现有文件** (含损坏压缩包、路径穿越成员过滤) 
-3. **解压覆盖**：仅覆盖代码文件 (`main.py`、`setup.py`、`lib/`、`mod/`、模板、文档等) 
-4. **保留数据**：`config.py` / `config.py.bak` / `permission.json` / `permission.json.bak`、`resources/`、`structures/`、`logs/`、`.git/` 及自定义文件全部不动；不删除多余文件, 自定义 Mod 等保留
-5. **完成退出**：提示重新运行 `python main.py` 启动新版本
+当首次启动且 `config.json` 中 `is_first_run: true` 时，程序会在 `127.0.0.1:18888` 启动引导服务器并自动在默认浏览器中打开配置向导，提供表单化配置：
+- 服务器名称、WebSocket 端口、游戏命令前缀、日志等级；
+- 模组按需启用（AI、假人 Bot、QQ 互通、音乐、Ezmatic、像素画等）；
+- AI 大模型提供商（API Key、Base URL、模型参数与冷却时间）；
+- WebUI 端口与管理员初始凭据；
+- 玩家初始权限与命令限流策略。
 
-> **WebUI 在线更新**：通过 Web 管理界面的「检查更新」页面可直接从 GitHub Release 更新。更新后服务器自动重启, 浏览器通过两阶段轮询 (Phase 1 等待旧进程关闭 → Phase 2 等待新进程恢复) 自动探测服务器状态, 恢复后自动跳转到仪表盘。支持端口偏移检测 (覆盖 basePort ~ basePort+9 共 10 个端口) , 带 3 秒超时防止单端口卡死。Windows 上额外等待 3 秒确保 TCP 端口释放。
-
-> 升级不清理旧版本遗留文件；若新版配置模板结构变化导致启动异常, 可运行 `python main.py --reset-all` 重新配置。
-
-### 2.5 首次运行流程
-
-1. `config.example.json` 中 `is_first_run: true` (模板默认) → 自动复制为 `config.json`, 检测到首次运行后启动配置向导
-2. 浏览器打开 `http://127.0.0.1:18888`, 填写配置并保存 (含 Web 管理端口设置) 
-3. 保存后自动生成 `config.json` 与 `permission.json` (旧文件备份为 `.bak`) , 模板标记写为 `false`
-4. **保存后自动启动服务器**；此后每次启动, Web 管理界面都会自动监听配置的端口
-
-> **配置格式说明**：b0.3.6 起默认使用 JSON 格式配置文件(EBC0.3.6) (`config.json`) 。旧版本的 Python 格式 (`config.py`) 仍受支持, 可随时通过 `--migrate-config` 升级或 `--downgrade-config` 降级。
+向导保存后立即原子写入 `config/config.json`，并将 `is_first_run` 置为 `false`，随后自动拉起正式服务，**无需重启终端**。
 
 ---
 
-## 3. 配置向导
+## 4. Web 管理界面 (WebUI)
 
-图形化向导由 `lib/setup.py` 实现：启动一个仅监听 `127.0.0.1` 的临时 HTTP 服务器 (端口 18888–18899 自动尝试) , 保存时基于 `config.example.py` 模板做规则替换。
+WebUI 随主程序自动启动，默认访问地址：`http://127.0.0.1:18888`。
 
-### 可配置项
+### 4.1 核心功能板块
 
-| 分组 | 配置项 | 默认值 |
-|------|--------|--------|
-| 基础设置 | 服务器名称 | `EnderBridge` |
-| 基础设置 | WebSocket 端口 | `8800` |
-| 基础设置 | 命令前缀 | `$` |
-| 基础设置 | 日志等级 | `info` |
-| 基础模组 | 客户端模组开关 (权限命令 / 工具 / 坐标 / 音乐 / MCFunc / MoreWS / Ezmatic / 图片)  | 全部开 |
-| 基础模组 | 服务端模组开关 (聊天 / 终端、刷屏)  | 开 |
-| 高级模组 | AI 对话 (客户端 + 服务端)  | 开 |
-| 高级模组 | 假人 Bot (Tab 列表玩家)  | 关 |
-| 高级模组 | QQ 群互通 | 关 |
-| AI 设置 | API Key | 空 (留空不启用 AI)  |
-| AI 设置 | Base URL | `https://api.deepseek.com` |
-| AI 设置 | 对话模型 / 指令模型 | `deepseek-chat` |
-| AI 设置 | 对话冷却 (毫秒)  | `5000` |
-| 音乐设置 | 播放打击乐 | 开 |
-| QQ 设置 | 群号 / 主机 / 端口 / 访问令牌 | 关 |
-| 刷屏设置 | 攻击文本 / 广告文本 (每行一条) / 推送间隔 | 示例 / 1000ms |
-| 玩家权限 | 服主 (owner)  | - |
-| 玩家权限 | 管理员 (op)  | - |
-| 玩家权限 | 普通用户 (user)  | - |
-| 玩家权限 | 屏蔽名单 (blocker)  | - |
-| 资源路径 | 音乐 / MCFunc / Ezmatic / 图片 (勾选对应模组后显示)  | `./resources/...` |
-| 高级配置 | 命令限流启用 / 时间窗口 / 最大次数 | 关 / 1000ms / 20 |
-| 高级配置 | Web 管理启用 / 端口 / 管理令牌 | 开 / 18888 / 空 |
-| 高级配置 | SAPI 群聊 / 私聊指令 | `gmsg` / `smsg` |
-| 高级配置 | Utils：tellall 转发为 tell / 启用轮询 | 关 / 开 |
-| Bot 设置 | 服务器地址 / 端口 / 玩家名 / 离线模式 / 版本 | `127.0.0.1` / `19132` / `FakeBot` / 开 / 空 |
-
-> 勾选/取消勾选模组会即时显示/隐藏对应配置区 (AI、音乐、QQ、刷屏、资源路径行) 。
-> 校验规则：服务器名称非空、端口 1–65535、日志等级合法、限流启用时窗口与次数必须为正整数、广告推送间隔为非负整数。
-
----
-
-## 4. Web 管理界面
-
-**每次启动服务器时**, Web 管理界面会自动监听配置的端口 (默认 `18888`) 。浏览器打开 `http://127.0.0.1:18888` 即可在网页中管理服务器, 无需手动编辑配置文件。
-
-### 4.1 功能页面
-
-| 页面 | 功能 |
-|------|------|
-| 📊 仪表盘 | 服务器名称、WebSocket 端口、Web 端口、客户端连接数、运行时间、令牌是否已设置；根路径 `/` 直接进入 |
-| 👥 权限管理 | 在线查看与编辑 `owner` / `op` / `user` / `blocker` 四级权限, 保存后**即时生效** |
-| ⚙️ 功能设置 | 名称、端口、命令前缀、日志等级；音乐 / QQ 开关；命令限流；Web 管理自身 (启用 / 端口 / 令牌) ；命令别名开关 |
-| 🔧 命令别名 | 管理命令别名 (添加 / 编辑 / 删除) , 如 `message → msg` 则 `$msg` 等同 `$message` |
-| 🧩 Mod 管理 | 查看客户端 / 服务端 Mod 列表与可导入状态, 一键重载所有服务端 Mod |
-| 🔄 检查更新 | 检查 GitHub Release 新版本, 在线更新 / 降级；更新后自动探测服务器恢复并跳转仪表盘 |
-
-### 4.2 鉴权
-
-登录页输入用户名和密码后进入系统：
-
-| 身份 | 说明 | 可访问功能 |
-|------|------|------------|
-| **管理员 (admin)** | 内置系统管理员账户, 首次启动终端显示随机密码 | 全部功能 |
-| **普通用户** | 由管理员创建, 角色决定权限范围 | 按角色权限访问 |
-| **访客 (Guest)** | 无需密码直接登录 | 仅仪表盘和 Mod 列表 (只读) |
-
-- 首次运行时终端会显示 admin 的随机密码
-- 访客账户 guest 无需密码, 仅可查看仪表盘和 Mod 列表
-- API 鉴权：通过 `X-Auth-Token` 请求头校验登录状态；访客通过 `X-Auth-Guest: 1` 标记
-- 用户管理通过 Web 管理界面的「权限管理」页面进行
-
-### 4.3 用户权限系统
-
-b0.4.0 起新增基于用户名和密码的用户权限系统：
-
-| 角色 | 说明 | 默认权限 |
+| 板块 | 图标 | 功能说明 |
 |------|------|----------|
-| admin | 管理员 | 全部 8 项权限 |
-| operator | 操作者 | 仪表盘 / Mod 管理 / 控制台 / 审计日志 |
-| viewer | 观察者 | 仪表盘 / Mod 管理 |
-| (自定义) | 管理员可创建自定义角色 | 自定义 |
+| **仪表盘** | 📊 | 实时监控系统 CPU、内存占用、Python 运行时堆内存、网络/客户端连接数、服务器运行时间；支持一键优雅平滑重启 |
+| **权限管理** | 👥 | 基于用户与角色的细粒度 RBAC 权限管理，支持创建用户、自定义角色、为单用户覆盖独立细粒度权限，并支持在页面直接管理游戏内 `permission.json` |
+| **功能设置** | ⚙️ | 集中配置服务端口、命令前缀、命令别名、SAPI 参数、QQ 互通、AI 模型接入以及在线修改 `config.json` 并即时生效 |
+| **Mod 管理** | 🧩 | 在线查看已加载的客户端与服务端 Mod、可导入状态、第三方 Mod 上传、开关禁用以及一键热重载 |
+| **创意工坊 (Studio)** | 🎨 | 可视化管理 MIDI 音乐库、MCFunc 指令脚本、Ezmatic 建筑模型（支持 3D 体素交互预览、方块纹理包在线管理）与图片像素画 |
+| **控制台 (Console)** | 💻 | 实时控制台：支持直接向已连接的 MCBE 客户端下发游戏命令；**同时支持以前缀开头的 EnderBridge 指令（如 `$bot start`、`$help`），即使无游戏客户端连接也能脱机秒级执行并回显** |
+| **任务计划 (Scheduler)** | ⏰ | 支持 Interval 间隔与标准 5 字段 Cron 表达式定时执行游戏指令、终端命令、全服广播；提供单次手动测试与历史运行审计 |
+| **封禁管理 (Banlist)** | 🚫 | IP 黑名单防火墙，支持单 IP/CIDR/批量封禁；内置登录暴力破解防御，在触发连续失败阈值后自动封禁来源 IP |
+| **审计日志 (Audit)** | 📋 | 记录 WebUI 关键敏感操作（登录、配置变更、权限调整、Mod 重载、服务器重启），支持多维度过滤与日志导出 |
+| **检查更新 (Update)** | 🔄 | 在线检查 GitHub Releases 最新版本、查看更新日志、一键自动更新升级并带两阶段自动探针重连与版本备份回滚 |
 
-**8 项细粒度权限**：dashboard / config / mods / console / permissions / audit / update / restart
+### 4.2 认证与细粒度权限 (RBAC)
 
-**权限覆盖**：管理员可为每个用户单独覆盖权限（继承角色 / 明确允许 / 明确拒绝），拒绝优先于允许。开启「不继承角色」后完全自定义权限。
+WebUI 采用无状态安全 Token 鉴权（请求头 `X-Auth-Token`）：
+- **admin 管理员**：拥有所有系统权限；首次启动时会在终端打印随机生成的强密码，登录后可在用户面板中修改。
+- **operator 操作员**：默认拥有仪表盘、Mod 管理、Studio 工坊、控制台、封禁管理、审计日志与任务计划权限。
+- **viewer 观察者**：只读权限，默认仅允许访问仪表盘与 Mod 列表。
+- **guest 访客**：无需输入密码，点击登录界面的「以访客身份进入」即可快速查看仪表盘与 Mod 状态（只读）。
 
-**系统保留账户**：启用 `--system` 模式后, 可标记用户为「系统保留」, 仅内置系统管理员可编辑。内置 admin 和 guest 账户不可删除。
-
-**Admin 密码验证**：非系统管理员编辑/删除/启用其他用户时, 需先验证内置管理员密码。
-
-### 4.3 配置 (`config.py` 的 `webuiConfig`) 
-
-```python
-webuiConfig = {
-    "enabled": True,     # 是否启用 Web 管理界面
-    "port": 18888,       # 监听端口
-    "token": "",         # 管理令牌, 非空时访问需登录 (正确=管理员；错误=提示密码错误；访客需点击 Guest 按钮) 
-}
-```
-
-### 4.4 REST API
-
-| 接口 | 方法 | 鉴权 | 说明 |
-|------|------|------|------|
-| `/api/status` | GET | 公共 | 状态：名称 / 端口 / Web 端口 / 客户端数 / 运行时间 / 版本 / 令牌是否已设置 |
-| `/api/auth` | POST | 公共 | 用户名 + 密码登录：`{"ok": true, "token": "xxx", "role": "admin", "system": true}` 或 `{"ok": false, "message": "用户名或密码错误"}` |
-| `/api/auth/me` | GET | 登录用户 | 返回当前用户信息：`{"username": "admin", "role": "admin", "permissions": [...], "system": true, "isGuest": false}` |
-| `/api/config` | GET / PUT | 管理员 | 读取 / 保存配置 |
-| `/api/permissions` | GET / PUT | 管理员 | 读取 / 保存权限 |
-| `/api/mods` | GET | 管理员 / 访客 | Mod 列表与可导入性 |
-| `/api/mods/reload-all` | POST | 管理员 | 重载所有服务端 Mod |
-| `/api/update/check` | GET | 管理员 | 检查 GitHub 最新 Release 是否有新版本 |
-| `/api/update/install` | POST | 管理员 | 从 GitHub Release 或本地压缩包执行更新 |
-| `/api/update/upload` | POST | 管理员 | 上传压缩包用于更新 |
-| `/api/update/releases` | GET | 管理员 | 分页获取所有 Release 列表 |
-| `/api/restart` | POST | 管理员 | 一键重启服务器 |
-| `/api/release-notes` | GET | 公共 | 获取当前版本 Release Notes |
-| `/api/console` | POST | 管理员 | 向 MCBE 客户端发送命令并返回结果 |
-
-> 鉴权列说明：公共 = 无需鉴权；管理员 = 需 `X-Auth-Token`；管理员 / 访客 = 两者均可 (访客需 `X-Auth-Guest: 1`) 。
-> 未授权返回 `{"ok": false, "message": "未登录"}` (401)；权限不足返回 `{"ok": false, "message": "权限不足"}` (403)。
-> 保存配置时旧 `config.py` 自动备份为 `config.py.bak`。部分设置 (名称 / 端口) 需重启生效, 权限与 Mod 重载即时生效。
+支持的 11 项细粒度权限元：
+`dashboard`、`permissions`、`config`、`mods`、`studio`、`console`、`scheduler`、`audit`、`update`、`banlist`、`restart`。
+管理员可以随时为特定用户设置「继承角色」、「明确允许」或「明确拒绝」，且**明确拒绝优先级最高**。
 
 ---
 
-## 5. 配置详解
+## 5. 跨平台客户端 App (桌面端与安卓端)
 
-### 5.1 核心配置 (`config.json` / `config.py`) 
+除 WebUI 外，项目配备基于 **.NET 10 + Avalonia UI 12** 开发的独立客户端（位于 `app/` 目录），提供桌面端与移动端的一体化管理体验：
 
-> **b0.3.6 标准**：默认使用 `config.json` (JSON 格式) , 同时兼容 `config.py` (Python 格式) 。JSON 优先加载, Python 作为回退。
-> **注意**: b0.3.7版本开始，不再保留EBC0.1.0标准的Python配置文件，所有配置项均迁移至JSON格式。
+- **桌面端 (Windows / Linux / macOS)**：
+  - 原生深色亚克力毛玻璃界面，支持后台一键拉起、托管守护并优雅停止本机的 `python main.py`；
+  - 内置高性能彩色控制台，可直接下发游戏与 EB 指令；
+  - 源码位于 `app/src/EnderBridge.App.Desktop`，支持编译为跨平台独立可执行文件。
+- **移动端 (Android APK)**：
+  - 约 15MB 轻量级 APK 安装包，自适应竖屏触摸交互；
+  - 通过局域网或公网 REST API / WebSocket 随时随地连接 EnderBridge 进行服务器运维；
+  - 源码位于 `app/src/EnderBridge.App.Android`。
 
-| 配置项 | 类型 | 默认值 | 说明 |
-|--------|------|--------|------|
-| `wsConfig.name` | str | `"EnderBridge"` | WebSocket 服务器名称 |
-| `wsConfig.port` | int | `8800` | WebSocket 监听端口 |
-| `commandPrefix` | str | `"$"` | 游戏内命令前缀 |
-| `logLevel` | str | `"info"` | `debug` < `info` < `warning` < `error` |
-| `commandAliases` | dict | 见模板 | 命令别名映射 (`{"message": ["msg", "m"]}`)  |
-| `sapiConfig.gmsg` | str | `"gmsg"` | 取消息列表命令 |
-| `sapiConfig.smsg` | str | `"smsg"` | 设置消息命令 |
-| `features.music.playPercussion` | bool | `True` | 音乐打击乐 |
-| `features.qq` | dict | 关闭 | QQ 桥接 (enabled/groupId/host/port/accessToken)  |
-| `mods.client` | dict | 见模板 | 客户端 Mod 列表 |
-| `mods.server` | dict | 见模板 | 服务端 Mod 列表 |
-| `utilsConfig.tellAllToTell` | bool | `False` | tell 转发模式 |
-| `utilsConfig.enablePolling` | bool | `True` | SAPI 轮询开关 |
-| `AIConfig.options` | dict | DeepSeek | baseURL / apiKey |
-| `AIConfig.models.chat` | dict | deepseek-chat | 对话模型参数 (system prompt、max_tokens 等)  |
-| `AIConfig.models.command` | dict | deepseek-chat | 指令模型参数 (强制输出 JSON)  |
-| `AIConfig.chatCooldown` | int | `5000` | AI 对话冷却 (毫秒)  |
-| `basePath` | dict | 相对路径 | music / mcfunc / ezmatic / image 资源路径 |
-| `rateLimit.command` | dict | 关闭 | enabled / windowMs / maxPerWindow |
-| `webuiConfig` | dict | 开 / 18888 | Web 管理界面：enabled / port |
-| `botConfig` | dict | 见下表 | 假人 Bot：host / port / username / offline / version |
-| `spam` | dict | 示例 | 刷屏数据 (attack / ad / adInterval)  |
+构建与运行指令：
+```powershell
+# 运行桌面端
+dotnet run --project app/src/EnderBridge.App.Desktop/EnderBridge.App.Desktop.csproj
 
-> **命名兼容**：核心模块同时兼容驼峰与下划线写法 (`rateLimit`/`rate_limit`、`logLevel`/`log_level`、`commandPrefix`/`command_prefix`) , `lib/command.py` 与 `lib/logger.py` 会先尝试驼峰再回退下划线。
-
-### 5.5 配置格式迁移 (b0.3.6 新增) 
-
-b0.3.6 引入 JSON 格式配置文件, 通过 `version_manager/` 包管理配置格式的升级与降级。
-
-| 操作 | 命令 | 说明 |
-|------|------|------|
-| 升级 | `py main.py --migrate-config` | 将 `config.py` 迁移到 `config.json`, 迁移后自动删除 `config.py` |
-| 降级 | `py main.py --downgrade-config` | 将 `config.json` 降级为 `config.py`, 降级后自动删除 `config.json` |
-
-**version_manager 包结构**：
-
-```
-version_manager/
-  __init__.py     — 导出主要接口
-  detector.py     — 版本检测 (parse_version, compare_versions, detect_version) 
-  migrator.py     — 迁移调度器 (注册表模式, 支持 py↔json 双向迁移) 
+# 构建 Android APK
+dotnet build app/src/EnderBridge.App.Android/EnderBridge.App.Android.csproj -c Release
 ```
 
-新增配置标准只需在 `migrator.py` 中用 `@register_migration("old_fmt", "new_fmt")` 注册迁移函数即可。
+---
 
-### 5.2 Bot 配置 (`config.py` 的 `botConfig`) 
+## 6. 配置项详解 (config.json)
 
-| 配置项 | 类型 | 默认值 | 说明 |
-|--------|------|--------|------|
-| `host` | str | `"127.0.0.1"` | MCBE 服务器地址 |
-| `port` | int | `19132` | MCBE 服务器端口 (RakNet)  |
-| `username` | str | `"FakeBot"` | 假人玩家名称 |
-| `offline` | bool | `True` | 离线模式 (跳过 Xbox Live 认证, 必须为 `True`)  |
-| `version` | str | `None` | MCBE 协议版本 (留空自动检测)  |
+完整配置文件 `config/config.json` 核心字段说明：
 
-> 假人通过 `bedrock-protocol` (Node.js) 使用 RakNet 直连服务器, 协议层与游戏客户端完全一致, 因此会出现在 Tab 列表和游戏世界中。
-> 首次启动时自动执行 `npm install` 安装依赖。
-
-```python
-botConfig = {
+```json
+{
+  "_version": "EBC0.3.6",
+  "is_first_run": false,
+  "wsConfig": {
+    "name": "EnderBridge",
+    "port": 8800
+  },
+  "webuiConfig": {
+    "enabled": true,
+    "port": 18888,
+    "token": "",
+    "localOnly": false,
+    "autoBan": true,
+    "autoBanConfig": {
+      "window": 60,
+      "threshold": 5,
+      "banDuration": 10
+    }
+  },
+  "logLevel": "info",
+  "commandPrefix": "$",
+  "botConfig": {
+    "enabled": true,
+    "mode": "server",
     "host": "127.0.0.1",
     "port": 19132,
+    "offline": true,
+    "version": null,
     "username": "FakeBot",
-    "offline": True,
-    "version": None,
-}
-```
-
-### 5.3 平台检测 (内置) 
-
-```python
-platform = {
-    "isWindows": sys.platform == "win32",
-    "isAndroid": sys.platform == "android",
-    "isLinux": sys.platform == "linux",
-    "isUnixLike": sys.platform != "win32",
-}
-```
-
-`resolvePath(relPath)` 对所有平台统一返回相对路径写法；传入绝对路径 (`/` 开头或盘符) 则原样返回。
-
-### 5.4 命令限流 (`rateLimit.command`) 
-
-```python
-rateLimit = {
-    "command": {
-        "enabled": False,     # 是否启用
-        "windowMs": 1000,     # 时间窗口 (毫秒) 
-        "maxPerWindow": 20,   # 窗口内最大命令数
+    "xboxAccounts": [],
+    "activeXboxAccount": null
+  },
+  "features": {
+    "music": { "playPercussion": true },
+    "qq": { "enabled": false, "groupId": 123456789, "host": "127.0.0.1", "port": 3001, "accessToken": "" }
+  },
+  "mods": {
+    "client": {
+      "AI": "mod.ai",
+      "PermissionCommands": "mod.permission",
+      "Tool": "mod.tool",
+      "Position": "mod.position",
+      "Music": "mod.music",
+      "MCFunc": "mod.mcfunc",
+      "MoreWS": "mod.morews",
+      "Ezmatic": "mod.ezmatic.main",
+      "ImageMod": "mod.image.main",
+      "Message": "mod.message",
+      "Bot": "mod.bot"
     },
+    "server": {
+      "chat": "mod.read",
+      "spam": "mod.spam"
+    }
+  },
+  "commandAliases": {
+    "bot": ["b"],
+    "help": ["h", "?"],
+    "message": ["msg", "m"],
+    "music": ["m"],
+    "tool": ["t"]
+  },
+  "messageConfig": {
+    "agreement": { "enabled": true, "title": "📋 服务器协议", "text": "欢迎来到本服务器！" },
+    "announcements": { "enabled": false, "interval": 300, "messages": [] }
+  },
+  "rateLimit": {
+    "command": { "enabled": false, "windowMs": 1000, "maxPerWindow": 20 }
+  },
+  "AIConfig": {
+    "options": { "baseURL": "https://api.deepseek.com", "apiKey": "" },
+    "models": {
+      "chat": { "model": "deepseek-chat", "max_tokens": 512 },
+      "command": { "model": "deepseek-chat", "max_tokens": 1024 }
+    }
+  }
 }
 ```
 
-实现：按玩家名分桶 (`commander -> {"start": ms, "count": n}`) , 窗口过期自动重置。例：窗口 1000ms、最大 20 次, 表示每个玩家每秒最多执行 20 条命令。
+---
+
+## 7. 双层权限与安全防护体系
+
+### 7.1 操作系统级文件锁 (SystemFileLockManager)
+
+为了杜绝外部独立进程、攻击注入脚本或用户编辑器意外修改/覆盖运行中的核心配置，EnderBridge 在运行时提供系统级文件加锁：
+- **Windows**：通过 Win32 `CreateFileW` 持有 `FILE_SHARE_READ` 独占写入锁，外部进程无论通过文件追加、覆写还是 `os.replace` 均会触发 Windows 内核级的 `WinError 32 / WinError 5` 拒绝访问。
+- **Linux / macOS**：通过 `fcntl.flock` 持有共享锁并结合只读权限属性（`stat.S_IREAD`）。
+- **内部安全持久化通道**：当框架或官方授权 Mod 需要合法更新配置时，必须通过 `SystemFileLockManager.unlock_for_write(path)` 上下文管理器临时在微秒级时间内解锁、完成原子替换并立即自动恢复系统锁。
+
+### 7.2 PEP 578 审计守卫 (Security Guard)
+
+通过 Python 解释器底层的 `sys.addaudithook` 审计钩子，在底层拦截所有涉及 `open`（写/追加模式）、`os.remove`、`os.rename`、`os.replace` 等敏感操作：
+- 当调用栈源自 `mod/` 目录时，守卫会自动检查是否企图向 `config/` 或核心系统源码写入；
+- 若检测到第三方非授权 Mod 试图篡改配置，则直接在解释器层抛出 `PermissionError` 予以拦截；
+- 官方 Mod 需持久化配置时，必须使用专有的 `save_mod_config(mod_name, patch)` 通道，且字段严格受限于白名单范围（Scope Isolation）。
+
+### 7.3 游戏内玩家权限等级
+
+在 `permission.json` 中定义游戏内玩家的权限分级：
+
+| 等级值 | 权限标识 | 适用对象 | 权限说明 |
+|:---:|:---:|:---:|---|
+| `3` | **Owner** | 服主 | 拥有最高权限，可执行所有命令（包括 SAPI 控制、Mod 重载、假人 Bot 生成、权限授权等） |
+| `2` | **OP** | 管理员 | 允许执行运维命令（如广播、执行基岩版原生命令 `tool cmd`、区域填充、建筑预览等） |
+| `1` | **User** | 信任用户 | 可执行指定基础用户命令 |
+| `0` | **Normal** | 普通玩家 | 仅可使用基础查询与交互命令（如 `help`、`ai chat`、`perm query`） |
+| `< 0` | **Blocker** | 黑名单 | 彻底屏蔽，系统直接拒绝响应其所有指令 |
+
+游戏内查询与修改命令：
+- `$perm query [玩家名]`：查询自身或指定玩家权限
+- `$perm add <owner|op|user|blocker> <玩家名>`：授予权限（需 Owner）
+- `$perm remove <owner|op|user|blocker> <玩家名>`：移除权限（需 Owner）
 
 ---
 
-## 6. 权限系统
+## 8. 命令系统与控制台直通
 
-b0.4.0 起新增基于用户名和密码的 Web 管理权限系统, 替代旧版令牌鉴权。
+### 8.1 统一单入口命令格式
 
-### 6.1 内置角色
+内置模组统一遵循链式单入口语法：`<前缀><模组名> <子方法> [参数...]`。
+例如前缀为 `$` 时：`$tool reload Bot`、`$bot spawn Steve`、`$music play bad_apple.mid`。
+每个模组均内置 `$xxx help` 帮助查询，全局指令 `$help [页码]` 分页展示全部可用命令。
 
-| 角色 | 说明 | 默认权限 |
-|------|------|----------|
-| admin | 内置系统管理员 | 全部 8 项权限 |
-| operator | 操作者 | dashboard / mods / console / audit |
-| viewer | 观察者 | dashboard / mods |
+### 8.2 控制台直接执行 EB 前缀指令 (脱机支持)
 
-管理员可在 Web 管理界面创建自定义角色并分配权限。
+以往游戏命令需要等待 MCBE 游戏客户端连入，而自 v1.1.0 起：
+- **WebUI 控制台** 与 **桌面 App 控制台** 中输入以 `commandPrefix`（如 `$`）开头的指令（如 `$bot start`、`$bot list`、`$status`、`$help`）时；
+- EnderBridge 会自动将其识别为系统内部指令并调度至对应 Mod 处理，**即使没有任何 Minecraft 客户端连接，也能脱机执行并即时回显输出结果**。
 
-### 6.2 细粒度权限
+### 8.3 命令别名与玩家限流
 
-| 权限 | 说明 |
-|------|------|
-| dashboard | 仪表盘 |
-| config | 功能设置 |
-| mods | Mod 管理 |
-| console | 控制台 |
-| permissions | 权限管理 |
-| audit | 审计日志 |
-| update | 检查更新 |
-| restart | 重启服务器 |
-
-### 6.3 用户权限覆盖
-
-管理员可为每个用户单独设置权限覆盖：
-- **继承角色**：从角色继承（默认）
-- **明确允许**：强制允许
-- **明确拒绝**：强制拒绝（优先于允许）
-- **不继承角色**：开启后完全自定义，仅保留下方显式设置的权限
-
-### 6.4 游戏内权限命令 (`mod/permission.py`) 
-
-统一入口 `perm` (`<前缀>perm <方法> <参数...>`) ：
-
-| 命令 | 权限 | 说明 |
-|------|------|------|
-| `perm query [账号]` | normal | 查询权限 (不带账号查自身)  |
-| `perm add <权限类型> <账号>` | owner | 添加权限 |
-| `perm remove <权限类型> <账号>` | owner | 移除权限 |
-
-### 6.5 命令分级
-
-客户端 Mod 的 `onCommand()` 返回按 `"normal"` / `"op"` / `"owner"` 分级的命令字典, 执行时按玩家权限匹配对应分组。
+- **命令别名**：在配置 `commandAliases` 中定义，如 `"bot": ["b"]`，则玩家输入 `$b spawn Steve` 完全等价于 `$bot spawn Steve`。
+- **玩家防刷限流**：开启 `rateLimit.command.enabled: true` 后，系统按玩家名划分时间窗口（如 1000ms 内限 20 次），超额指令自动静默丢弃。
 
 ---
 
-## 7. 命令系统
+## 9. 内置模组详解
 
-### 7.1 命令框架 (`lib/command.py`) 
+### 9.1 客户端模组 (Client Mods)
 
-内置模组统一采用**单入口命令**：`<前缀><入口> <方法> <参数...>`。入口命令声明字符串参数 (方法 + 最多 5 个参数) , 方法分派与参数类型校验在 Mod 内部完成, 每个入口输入 `help` 可列出该模组全部方法；全局 `help` 命令分页显示全部命令。
+| 模组名称 | 配置键名 | 指令入口 | 主要功能与特性 |
+|:---|:---|:---:|---|
+| **Bot** | `Bot` | `bot` | 假人阵列：通过 Node.js 子进程启动 `bedrock-protocol` 接入 MCBE 服务器；支持假人生成 (`spawn`)、移除 (`remove`)、移动 (`move`)、发言 (`chat`)、多 Xbox 账号登录及状态展示 |
+| **Tool** | `Tool` | `tool` | 核心运维工具：全局帮助分页 (`help`)、命令搜索、延时测试 (`ping`)、时间查询、SAPI 控制、主客户端切换及 Mod 动态热重载 |
+| **Position** | `Position` | `pos` | 空间几何与建筑：A/B 点三维标记、体积/距离计算、带 64x64 tickingarea 自动切分的超大区域方块填充 (`fill`)，以及结构复制、剪切与粘贴 |
+| **Ezmatic** | `Ezmatic` | `ezmatic` | Java 版 `.litematic` (NBT) 建筑导入：在基岩版世界进行方块投射、空间差异检测、坏块修复与导出为 `.mcstructure` |
+| **Music** | `Music` | `music` | MIDI/JSON 音乐播放器：自动解析 MIDI 音轨，将音高精准映射为基岩版 `note.*` 原生乐器音效，支持打击乐与播放控制 |
+| **ImageMod** | `ImageMod` | `image` | 图像转像素画：PIL 图像读取，基于 HSV 与 LAB 双色彩空间算法匹配 Minecraft 原生方块调色板，自动在游戏中构建像素画 |
+| **AI** | `AI` | `ai` | 智能大模型对接：支持单轮与连续上下文对话 (`$ai chat`)，内置 `chatCooldown` 防刷机制与指令安全解析 |
+| **MCFunc** | `MCFunc` | `function` | 宏脚本执行器：加载并执行本地 `.mcfunction` 脚本文件，支持最高 16 层函数递归嵌套与定时循环调度 |
+| **Message** | `Message` | `message` | 终端向全服广播消息：支持协议确认弹窗与定时全服公告轮播 |
+| **MoreWS** | `MoreWS` | `ws` | 外部 WebSocket 拓展转发：同时维护与多个第三方 WebSocket 服务器的常开连接与双向数据转发 |
+| **QQ** | `QQ` | `qq` | QQ 群与游戏互通：对接 NapCat (OneBot v11) 实现双向消息互通 |
+| **Permission**| `PermissionCommands` | `perm` | 游戏内权限管理：查询自身权限与服主实时加权/降权 |
 
-声明式命令定义, 支持链式调用：
+### 9.2 服务端模组 (Server Mods)
+
+| 模组名称 | 配置键名 | 指令入口 | 说明 |
+|:---|:---|:---:|---|
+| **chat** | `chat` | `chat` | 终端交互与会话：列出在线连接、重载 Mod、执行测试与格式化换行发言（终端与游戏内均可用） |
+| **spam** | `spam` | `spam` | 压力测试与公告推送：包含定时广告推送 (`ad`)、文本攻击压力测试 (`attack`) 与紧急终止 (`stop`) |
+
+---
+
+## 10. 模组开发指南
+
+### 10.1 编写客户端 Mod 范例
+
+创建文件 `mod/hello.py`：
 
 ```python
-Command.create("tool", "工具命令 (方法: search/send/cmd/ping/...) ")
-    .add_string("方法", False)          # 必选字符串参数
-    .add_optional_string("参数1")        # 可选参数
-    .add_optional_string("参数2")
-    .set_func(self._cmd_tool)           # 绑定分派处理函数
-```
+import asyncio
+from lib.command import Command
+from lib.permission import PermissionManager
 
-支持的参数类型 (`.add_*` 方法) ：
-
-| 方法 | 说明 |
-|------|------|
-| `add_string(name, require)` | 字符串 |
-| `add_integer(name, require)` / `add_optional_integer` | 整数 |
-| `add_float(...)` | 浮点数 |
-| `add_boolean(name, require)` | 布尔值 |
-| `add_enum(values, name, require)` | 枚举 |
-
-约束：可选参数必须在必选参数之后。
-
-### 7.2 参数解析
-
-`Command.parse_args(input_)` 支持双引号包裹的含空格参数；双引号未闭合时抛出 `ValueError`。
-
-### 7.3 前缀机制
-
-- 前缀从配置 `commandPrefix` 读取 (模块加载时) 
-- `Command.set_command_prefix(text)` 可动态修改 (不能包含空格) 
-- 命令匹配：`text_list[0] == f"{Command.command_prefix}{self.name}"`
-
-### 7.4 限流
-
-`Command._check_rate_limit(commander)` 在命令执行前调用；`rateLimit.command.enabled = False` 时直接放行。
-
-### 7.5 内置命令速查
-
-所有内置命令均为单入口格式, `help` 方法可查看该模组全部方法；全局 `help` 命令分页显示全部命令。
-
-**全局命令帮助 (`help`) **
-
-| 命令 | 权限 | 说明 |
-|------|------|------|
-| `help [页码]` | normal | 分页显示全部可用命令 (每页 5 条, `help 2` 翻页)  |
-
-**Tool (`tool`) **
-
-| 命令 | 权限 | 说明 |
-|------|------|------|
-| `tool search <关键词> [页码]` | normal | 搜索命令 |
-| `tool send <消息>` | op | 向外部发送消息 |
-| `tool tellall <true\|false>` | op | 查看/切换 tell 转发模式 |
-| `tool cmd <命令>` | op | 执行基岩版命令 |
-| `tool ping` | owner | 检测与服务器延迟 |
-| `tool time` | owner | 查看当前时间 (北京时间)  |
-| `tool start` | owner | 重新开始 SAPI 轮询 |
-| `tool move` | owner | 将当前客户端设为主客户端 |
-| `tool reload [Mod名]` | owner | 重载客户端 Mod |
-| `tool mod` | owner | 显示所有客户端 Mod |
-| `tool exec <命令>` | owner | 在服务器终端执行命令 |
-
-**Bot (`bot`) **
-
-| 命令 | 权限 | 说明 |
-|------|------|------|
-| `bot start` | owner | 启动假人 Bot 进程 (Node.js)  |
-| `bot stop` | owner | 停止假人 Bot 进程 |
-| `bot spawn <玩家名>` | owner | 在主客户端位置生成一个假人, 出现在 Tab 列表和游戏世界中 |
-| `bot remove <玩家名>` | owner | 从 Tab 列表移除一个假人 |
-| `bot move <玩家名> <x> <y> <z>` | owner | 将假人传送到指定坐标 |
-| `bot chat <玩家名> <消息>` | owner | 让假人发送一条聊天消息 |
-| `bot list` | owner | 列出所有在线假人 |
-
-**权限 (`perm`) **
-
-| 命令 | 权限 | 说明 |
-|------|------|------|
-| `perm query [账号]` | normal | 查询权限 |
-| `perm add <类型> <账号>` | owner | 添加权限 |
-| `perm remove <类型> <账号>` | owner | 移除权限 |
-
----
-
-## 8. 内置模组详解
-
-### 客户端模组 (`config.mods.client`) 
-
-| 名称 | 模块 | 入口 | 功能 |
-|------|------|------|------|
-| `AI` | `mod.ai` | `ai` | AI 对话：单次 / 上下文模式；`chatCooldown` 冷却；服务端静态部分负责清理 |
-| `Bot` | `mod.bot` | `bot` | 假人管理：通过 Node.js bedrock-protocol 连接 MCBE 服务器生成假人 (Tab 列表 + 游戏世界)  |
-| `PermissionCommands` | `mod.permission` | `perm` | 游戏内权限命令 (query/add/remove)  |
-| `Tool` | `mod.tool` | `tool` | 全局命令帮助 (`help`) 、搜索、SAPI 控制、主客户端切换、Mod 重载 |
-| `Position` | `mod.position` | `pos` | A/B 点标记、距离/偏移计算、区域填充 (fill) 、结构复制/粘贴/剪切；大区域按 64×64 切分为 tickingarea (上限 100 区块)  |
-| `Music` | `mod.music` | `music` | 解析 MIDI/JSON, MIDI 音色映射 MC note 音效, `playsound` 播放；文件名有路径穿越防护 |
-| `MCFunc` | `mod.mcfunc` | `function` | 加载执行 `.mcfunction`, 嵌套调用 (深度上限 16) 、定时循环 |
-| `MoreWS` | `mod.morews` | `ws` | 同时连接多个外部 WebSocket 服务端, 消息双向转发 (同步库线程化 + `call_soon_threadsafe` 调度回主循环)  |
-| `Ezmatic` | `mod.ezmatic.main` | `ezmatic` | 解析 Java 版 `.litematic` (NBT) , 导入为 MCBE 建筑；预览、世界差异检查、修复、导出 `.mcstructure` |
-| `ImageMod` | `mod.image.main` | `image` | 图片转像素画：PIL 读取, HSV/LAB 颜色匹配 `blocks.json` 调色板, setblock/fill 生成 |
-| `QQ` | `mod.qq.main` | `qq` | NapCat (OneBot v11) WebSocket 连接；QQ 群 ↔ 游戏内消息互通；API 请求通过 echo 字段关联请求与响应 |
-
-### Bot 假人详解
-
-**工作原理**：Bot 使用 Node.js `bedrock-protocol` 库通过 RakNet 直连 MCBE 服务器 (与真实客户端相同的协议层) , 因此假人会出现在 Tab 列表和游戏世界中。Python 控制器 (`mod/bot.py`) 通过 stdin/stdout 与 Node.js 进程通信。
-
-**依赖要求**：
-- Node.js 16+ (需在系统 PATH 中) 
-- 首次启动时自动 `npm install` 安装 `bedrock-protocol` 依赖
-
-**使用流程**：
-1. 在配置中启用 Bot Mod (`mods.client` 添加 `"Bot": "mod.bot"`) , 配置 `botConfig` 中的服务器地址和端口
-2. 启动服务器, 使用 `$bot start` 启动 Bot 进程
-3. 使用 `$bot spawn <玩家名>` 在主客户端位置生成假人
-4. 使用 `$bot move` / `$bot chat` / `$bot remove` 管理假人
-5. 使用 `$bot stop` 停止 Bot 进程
-
-**注意事项**：
-- `offline` 必须为 `True` (离线模式) , 否则需要 Xbox Live 认证
-- 假人通过 RakNet 协议直连服务器, 与 WebSocket 客户端走的是完全独立的连接
-- Bot 进程在服务器停止时自动终止, 也可以通过 `$bot stop` 手动停止
-- `version` 留空 (`None`) 时自动检测服务器协议版本
-
-### 服务端模组 (`config.mods.server`) 
-
-| 名称 | 模块 | 入口 | 功能 |
-|------|------|------|------|
-| `chat` | `mod.read` | `chat` | 终端交互 / 聊天：测试、列连接、重载 Mod、列 Mod、bye、换行发言等 (终端与游戏内均可用)  |
-| `spam` | `mod.spam` | `spam` | 刷屏：attack、count、crash、clear、ad、repeat、stop (终端与游戏内均可用)  |
-| `AI` | `mod.ai` | - | 静态清理任务 (不绑定具体客户端, 实时取 `Current.client`)  |
-
----
-
-## 9. 模组开发指南
-
-### 9.1 Mod 结构
-
-每个 Mod 是一个 Python 模块, 导出 `Mod` 类：
-
-```python
 class Mod:
     def __init__(self, client):
-        self.client = client
+        self.client = client  # ClientConnection 实例
+
+    def onStart(self):
+        """基础设施注入完成后自动调用"""
+        self.logger.info("Hello Mod 启动成功！")
 
     def onCommand(self):
-        """返回分级命令字典 (客户端 Mod) """
+        """注册分级指令"""
         return {
-            "normal": [...],
-            "op": [...],
-            "owner": [...],
+            "normal": [
+                Command.create("hello", "打招呼模组")
+                .add_string("方法", False)
+                .add_optional_string("参数1")
+                .set_func(self._handle_cmd)
+            ]
         }
+
+    async def _handle_cmd(self, sender, method, p1=None, p2=None, p3=None, p4=None, p5=None):
+        if method == "say":
+            await self.client.tell(f"§a你好，{p1 or sender}！", sender)
+        elif method == "help":
+            await self.client.tell("§e用法: $hello say [名字]", sender)
+        else:
+            await self.client.tell("§c未知方法，请输入 $hello help", sender)
 ```
 
-### 9.2 动态导入机制 (`lib/mods.py`) 
-
-- 配置中的路径是 JS 风格：`"mod/ai.js"` → 转换为 Python 模块 `mod.ai`
-- 兼容旧格式 `"../mod/ai.js"` (相对 lib/ 目录) 
-- `_reimport_mod()` 绕过模块缓存重新导入, 实现热重载
-
-### 9.3 客户端 Mod 生命周期
-
-1. 连接建立 → 延迟 1 秒初始化 (等 MCBE 握手完成) 
-2. 绑定 `Utils` 工具 (runCommand / subscribe / tell 等) 
-3. 实例化客户端 Mod (`Mod(client)`) 
-4. 消息循环：JSON 依次分发 → `conn.utils.onMessage` → 客户端 Mod `onPocket` → 服务端 Mod `on_message`
-5. 主客户端断开时 `Current.reset()` 重置全局状态
-
-### 9.4 常用 API
-
-**命令定义** (`lib/command.py`) ：
-
-```python
-Command.create("tool", "工具命令 (方法: ...) ")
-    .add_string("方法", False)
-    .add_optional_string("参数1")
-    .set_func(self._cmd_tool)
-
-async def _cmd_tool(self, sender, method, p1=None, p2=None, p3=None, p4=None, p5=None):
-    if method == "hello":
-        await self.client.tell(f"你好, {p1}！", sender)
+在 `config/config.json` 的 `mods.client` 中注册：
+```json
+"Hello": "mod.hello"
 ```
+保存后，在控制台或游戏内输入 `$tool reload Hello` 即可无感热生效！
 
-**事件总线** (`lib/mods.py` 的 `EventBus`) ：
+### 10.2 常用 API 速查
 
-```python
-event_bus.on("player_join", "MyMod", callback)   # 订阅
-event_bus.emit("player_join", data)               # 发布
-event_bus.off("player_join", "MyMod")             # 取消
-event_bus.clear_mod("MyMod")                      # 清除某 Mod 全部订阅
-```
-
-**全局状态** (`lib/current.py` 的 `Current`) ：
-
-- `Current.client`：当前主客户端
-- `Current.client_mods`：ws → ClientModManager 映射
-- 全局运行时属性键值存储
-
-**发送消息** (`lib/utils.py` 的 `Utils` / `ClientConnection`) ：
-
-- `runCommand(cmd)`：执行基岩版命令
-- `subscribe(event)`：订阅事件
-- `tell(msg, player)`：发送 tell 消息
-- `ClientConnection`：包装 websockets 连接 (原生对象用 `__slots__` 不能挂属性) , 含发送锁
-
-**权限查询** (`lib/permission.py`) ：
-
-```python
-perm = await PermissionManager.query(sender)
-```
-
-### 9.5 注册新 Mod
-
-1. 在 `mod/` 下创建模块, 导出 `Mod` 类
-2. 在 `config.py` 的 `mods.client` (或 `mods.server`) 中添加：
-   ```python
-   mods = {
-       "client": {
-           ...
-           "MyMod": "mod.mymod",
-       },
-       ...
-   }
-   ```
-3. 重启服务器, 或使用 `tool reload` 热重载
-
-### 9.6 异步约定
-
-- `_call_maybe_async()`：若回调返回协程则自动调度到事件循环 (与 JS 不 await Promise 的行为一致) 
-- 同步库 (websocket-client) 在独立线程中运行, 回调经 `call_soon_threadsafe` 调度回主循环
-- AI 客户端使用 `AsyncOpenAI`, 避免阻塞事件循环
+- **执行指令**：`await self.client.sendCommand("time set day")`
+- **执行带返回值指令**：`res = await self.client.runCommand("testfor @a", timeout=5000)`
+- **发送消息**：`await self.client.tell("§a消息", target="Steve")` / `await self.client.tellAll("广播")`
+- **获取玩家坐标**：`pos = await self.client.getPosition(sender)` -> `{"x": 100, "y": 64, "z": 200}`
+- **订阅游戏事件**：`self.client.subscribe("PlayerMessage", callback, owner=self.modName)`
+- **持久化存储**：`self.storage.set("key", value)` / `self.storage.get("key")`
+- **安全配置写入**：`from lib.mods import save_mod_config; save_mod_config("mymod", {"key": "val"})`
 
 ---
 
-## 10. 架构详解
-
-### 10.1 总体架构
+## 11. 系统内核与高可用架构
 
 ```mermaid
-graph LR
-    A[MCBE 客户端<br/>WebSocket 连接] --> B[EnderBridge 服务器<br/>端口 8800]
-    B --> C[lib/utils.py<br/>命令发送 / 事件订阅]
-    C --> D[客户端 Mod<br/>每个连接实例化]
-    B --> E[服务端 Mod<br/>静态加载]
-    B --> F[SAPI 桥接<br/>gmsg / smsg]
-    B --> G[NapCat OneBot<br/>QQ 群互通]
-    B --> H[OpenAI 兼容接口<br/>AI 对话]
-    B --> I[外部 WebSocket<br/>MoreWS 转发]
-    B --> J[Web 管理界面<br/>HTTP 18888]
+graph TD
+    Client[MCBE 客户端 / BDS] -->|WebSocket 8800| Core[EnderBridge 核心主循环]
+    WebBrowser[现代 Web 浏览器] -->|HTTP / WS 18888| WebUI[WebUI 服务端]
+    DesktopApp[Avalonia 跨平台桌面/移动 App] -->|REST / WS| WebUI
+    
+    subgraph 核心驱动引擎
+        Core --> Utils[Utils 指令与事件分发]
+        Core --> Guard[PEP 578 Security Guard 审计拦截]
+        Core --> Lock[SystemFileLockManager 内核锁]
+        Core --> Watchdog[Watchdog 看门狗与健康自愈]
+        Core --> Scheduler[自动化任务计划引擎]
+    end
+    
+    subgraph 双层 Mod 系统
+        Utils --> ClientMods[客户端 Mod 矩阵: Bot / Tool / Pos / Music / Studio 等]
+        Core --> ServerMods[服务端 Mod 守护: chat / spam]
+    end
+    
+    subgraph 外部生态桥接
+        ClientMods --> BotNode[Node.js bedrock-protocol 假人]
+        ClientMods --> QQBot[NapCat OneBot v11 桥接]
+        ClientMods --> LLM[DeepSeek / OpenAI 大模型]
+    end
 ```
 
-### 10.2 关键设计
+---
 
-| 设计 | 说明 |
-|------|------|
-| 1 秒延迟初始化 | 避免 MCBE 握手未完成就发命令导致「每次启动都要断开一次才能连上」 |
-| 依赖自愈 | `main.py` 顶部动态检测 `websockets`, 缺失自动装 |
-| 配置自愈 | `config.py` / `permission.json` 缺失自动从模板生成 |
-| JS 项目移植兼容 | `mod/ai.js` → `mod.ai` 路径转换, 对齐 JS 动态加载策略 |
-| 主客户端热切换 | 服务端清理任务实时取 `Current.client`, 避免对着已断开连接空转 |
-| 权限原子写入 | 临时文件 + `os.replace` |
-| 日志 | 分级 (debug/info/warning/error) , 控制台 + `./logs` 文件, 北京时间 (UTC+8) 时间戳 |
+## 12. 常见问题与故障排查
 
-### 10.3 模块清单 (`lib/`) 
+**Q：首次运行 admin 密码忘记了怎么办？**
+直接在终端使用命令重启服务，或查看首次启动日志；若依然无法找到，管理员拥有服务器主机权限时，可查看 `config/users.json`，或临时将密码哈希直接当作密码输入即可登录。
 
-| 模块 | 职责 |
-|------|------|
-| `command.py` | 命令框架：前缀、参数解析、限流 |
-| `mods.py` | Mod 管理器：EventBus、客户端/服务端管理器、动态导入、热重载 |
-| `utils.py` | WebSocket 工具：命令发送、事件订阅、消息分发 |
-| `sapi.py` | SAPI 桥接：`gmsg`/`smsg` 通信；状态码 `-2147483648` 表示命令不存在, 可自动探测 |
-| `permission.py` | 权限管理：四级权限、缓存、原子写入 |
-| `logger.py` | 分级日志：控制台 + 文件、颜色高亮、UTC+8 |
-| `shared.py` | 共享实例：`logger` 与 `message_logger` |
-| `current.py` | 全局状态：主客户端、Mod 映射、运行时属性 |
-| `setup.py` | 图形化配置向导 (HTTP 18888, 仅首次运行)  |
-| `webui/server.py` | Web 管理后端：HTTP 服务 + REST API (每次启动监听)  |
-| `webui/index.html` | Web 管理前端：登录 + 仪表盘 / 权限 / 功能设置 / Mod 管理 (单文件)  |
+**Q：为什么修改 `config.json` 提示“文件被占用或没有写入权限”？**
+EnderBridge 在运行时对关键配置文件持有了操作系统级文件保护锁（`SystemFileLockManager`），用于防御外部独立恶意脚本篡改配置。请直接通过 WebUI 面板的功能设置页进行在线修改和热保存，系统会在受控安全上下文内完成原子持久化。
+
+**Q：控制台执行 `$bot` 指令提示未知命令？**
+1. 确认已在 `config.json` 的 `mods.client` 中配置 `"Bot": "mod.bot"`。
+2. 确认系统已安装 Node.js 16+ 并在终端中可执行 `node -v`。
+3. 若缺少 npm 依赖，进入 `mod/bot` 目录执行 `npm install`。
+
+**Q：游戏客户端连接后执行命令无响应？**
+1. 检查服务器控制台日志是否输出握手连接成功；
+2. 确认游戏内命令前缀（默认 `$`）与 `config.json` 中的 `commandPrefix` 一致；
+3. 检查玩家是否处于 `permission.json` 的 `blocker` 黑名单中。
 
 ---
 
-## 11. 常见问题与故障排查
-
-**Q：首次启动没有自动打开配置向导？**
-检查 `config.example.py` 中 `is_first_run` 是否为 `True`, 或运行 `python main.py --reset-all` 复位后重启 (向导仅在首次运行触发) 。日常管理请使用 Web 管理界面：启动服务器后访问 `http://127.0.0.1:18888`。
-
-**Q：Web 管理界面打不开？**
-1. 确认服务器已启动, 日志中出现「Web 管理界面已启动」
-2. 确认 `webuiConfig.enabled` 为 `True` (默认开) 
-3. 端口被占用时启动会跳过并告警, 可修改 `webuiConfig.port`
-4. 设置了 `webuiConfig.token` 时需在登录页输入令牌
-
-**Q：向导保存报「模板匹配失败」？**
-向导按 `config.example.py` 模板原文匹配替换 (JSON 风格键, 如 `"port": 8800`) 。手动改动过模板字段格式会导致规则匹配失败, 请恢复模板原样。
-
-**Q：命令前缀改了不生效？**
-前缀在模块加载时从 `config.py` 的 `commandPrefix` 读取, 修改后需重启服务器。
-
-**Q：游戏内命令没反应？**
-1. 确认客户端已成功连接 WebSocket (查看服务器日志) 
-2. 确认前缀正确 (默认 `$`, 如 `$help`) 
-3. 检查 `permission.json` 中玩家权限等级
-4. 检查命令限流是否触发 (`rateLimit.command.enabled`) 
-
-**Q：提示缺少依赖？**
-运行 `python setup.py` 或直接运行 `python main.py` 自动安装。
-
-**Q：每次启动都要断开一次才能连上？**
-这是握手时序问题, 已通过「1 秒延迟初始化」缓解。若仍出现, 检查客户端连接参数。
-
-**Q：AI 不工作？**
-`AIConfig.options.apiKey` 留空则不启用 AI；确认 Base URL 与模型名正确、网络可达。
-
-**Q：QQ 桥接不工作？**
-确认 NapCat 已启动、`features.qq` 中 host/port/accessToken 与 NapCat 配置一致、`enabled` 为 `True`。
-
-**Q：如何在 Android / Linux 上运行？**
-项目已内置平台检测与 `resolvePath` 路径适配, 统一相对路径即可跨平台运行。
-
-**Q：如何重置全部配置？**
-`python main.py --reset-all` 删除 `config.py` / `permission.json` 及备份, 并将模板复位为首次运行状态。
-
----
-
-## 附录：文件路径速查
-
-| 文件 | 用途 |
-|------|------|
-| `main.py` | 程序入口 (依赖自愈、配置生成、向导、服务器)  |
-| `config.py` | 真实配置 (向导生成)  |
-| `config.example.py` | 配置模板 (含 `is_first_run` 标记)  |
-| `config.py.bak` | 配置备份 (保存向导前)  |
-| `permission.json` | 玩家权限 |
-| `permission.example.json` | 权限模板 |
-| `setup.py` | 依赖安装器 |
-| `requirements.txt` | 依赖清单 |
-| `logs/` | 运行日志 |
-| `resources/pictures/` | 图片像素画资源 |
-| `lib/` | 核心库 |
-| `webui/` | Web 管理界面 (后端 `server.py` + 前端 `index.html`)  |
-| `mod/` | 模组目录 |
-
----
-
-*EnderBridge · Minecraft Bedrock 服务器管理框架*
+*EnderBridge · Minecraft Bedrock 服务器管理框架与控制台*
+*Powered by Hydrooxzgen*
